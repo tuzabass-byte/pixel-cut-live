@@ -175,6 +175,7 @@ function defaults(){return{
  likeThreshold:30,
  speed:12,fastHDVersion:1,maxSec:{16:28,32:36,64:44,80:48,96:52,112:56,128:60,144:64,160:68,176:72,192:76,224:82,256:88},hold:5,portraitUpgrade:1,studioStyle:1,detailUpgrade:1,
  audio:{master:.7,cut:.7,mute:false},
+  voice:{enabled:true,join:true,likes:true,share:true,gift:true,finish:true,names:true,volume:.85,rate:1,pitch:1,gap:4,voiceURI:''},
  light:{exposure:.91,key:.87,warmth:.36,env:.78,sat:1},
  queue:{max:200,perViewer:0,giftCap:10},
  tiktok:{ws:'ws://localhost:21213',proxy:''},password:''}}
@@ -514,6 +515,44 @@ const IDLE_NAMES=['Градиент','Вълни','Геометрия','Авро
 function makeIdle(){const n=G.idleN++,res=IDLE_RES[n%IDLE_RES.length],style=(n*2+(n>4?1:0))%5,seed=1234+n*7919;
  const e={id:-n-1,idle:true,uniqueId:'idle',nickname:'',res,kind:'idle',why:IDLE_NAMES[style],portrait:idleArt(style,seed),t:Date.now()};e.thumb=thumbOf(e.portrait);return e}
 
+
+/* ===================== LIVE voice / Bulgarian TTS ===================== */
+const VO={synth:window.speechSynthesis||null,queue:[],recent:new Map(),active:null,timer:null,watch:null,lastEnd:0,played:0,dropped:0,status:'Готов за тест',generation:0};
+function voiceList(){try{return VO.synth?VO.synth.getVoices():[]}catch(e){return []}}
+function bgVoice(v){return /^bg(?:[-_]|$)/i.test(v.lang||'')}
+function chosenVoice(){const vs=voiceList();return vs.find(v=>v.voiceURI===settings.voice.voiceURI)||vs.find(bgVoice)||null}
+function voiceInfo(){if(!VO.synth||typeof SpeechSynthesisUtterance==='undefined')return 'Този браузър не поддържа гласов синтез. Портретите работят нормално.';
+ const v=chosenVoice();if(v)return 'Избран глас: '+v.name+' ('+v.lang+')'+(bgVoice(v)?'':' — не е български');
+ return 'Няма открит български глас. Ще се опита автоматично произношение на български; използвай теста.'}
+function voiceStat(){const el=$('voiceStatus');if(el)el.textContent=voiceInfo()+' · '+VO.status+' · Изговорени: '+VO.played+' · Чакащи: '+VO.queue.length}
+function voiceOptions(){return '<option value="">Автоматично (български)</option>'+voiceList().sort((a,b)=>Number(bgVoice(b))-Number(bgVoice(a))).map(v=>'<option value="'+esc(v.voiceURI)+'" '+(settings.voice.voiceURI===v.voiceURI?'selected':'')+'>'+esc(v.name+' — '+v.lang)+'</option>').join('')}
+function refreshVoiceList(){const el=$('voiceChoice');if(el)el.innerHTML=voiceOptions();voiceStat()}
+function voiceName(user){if(!settings.voice.names)return '';let n=String(user.nickname||user.uniqueId||'').normalize('NFKC').replace(/https?:\/\/\S+/gi,'').replace(/[^\p{L}\p{M}\p{N} _.-]/gu,' ').replace(/[_\.\-]+/g,' ').replace(/\s+/g,' ').trim().slice(0,32);return /\p{L}/u.test(n)?n:''}
+function voiceText(kind,user,key){const n=voiceName(user),a=n?', '+n:'', gift={rose:'розата',fingerheart:'сърцето',donut:'поничката',handheart:'сърцето'}[key]||'подаръка';
+ switch(kind){case 'join':return 'Хей'+a+'! Добре дошъл в нашия лайв!';case 'likes':return 'Благодаря'+a+'! Твоят портрет е на опашката.';case 'share':return 'Благодаря'+a+', че сподели лайва!';case 'gift':return 'Благодаря'+a+' за '+gift+'!';case 'finish':return (n?n+', ':'')+'твоят портрет е готов! Надявам се да ти хареса.';default:return ''}}
+const voicePriority={join:0,likes:1,share:2,finish:2,gift:3};
+const voiceCooldown={join:180000,likes:60000,share:60000,finish:60000,gift:8000};
+function voiceOffer(kind,user,key){if(!settings.voice.enabled||!settings.voice[kind]||settings.audio.mute||!VO.synth||typeof SpeechSynthesisUtterance==='undefined')return false;
+ const now=Date.now(),id=String(user.uniqueId||user.nickname||'');if(!id)return false;
+ const code=kind+'|'+id;if(VO.recent.has(code)&&now-VO.recent.get(code)<voiceCooldown[kind])return false;
+ VO.queue=VO.queue.filter(x=>x.expires>now);const p=voicePriority[kind],item={kind,text:voiceText(kind,user,key),priority:p,expires:now+(kind==='join'?12000:20000)};
+ if(VO.queue.length>=5){let min=VO.queue.reduce((m,x,i,a)=>x.priority<a[m].priority?i:m,0);if(VO.queue[min].priority>=p){VO.dropped++;return false}VO.queue.splice(min,1);VO.dropped++}
+ VO.recent.set(code,now);if(VO.recent.size>1500){for(const [k,t] of VO.recent){if(now-t>180000||VO.recent.size>1500)VO.recent.delete(k);else break}}
+ VO.queue.push(item);VO.queue.sort((a,b)=>b.priority-a.priority);voiceStat();voicePump();return true}
+function voiceStop(){clearTimeout(VO.timer);clearTimeout(VO.watch);VO.timer=null;VO.watch=null;VO.queue.length=0;VO.generation++;VO.active=null;try{VO.synth&&VO.synth.cancel()}catch(e){}VO.status='Спрян';voiceStat()}
+function voiceSpeak(item){if(!VO.synth||!settings.voice.enabled||settings.audio.mute||typeof SpeechSynthesisUtterance==='undefined'){VO.status='Гласът е изключен или недостъпен';voiceStat();return false}
+ const gen=++VO.generation;
+ function done(err){if(gen!==VO.generation)return;clearTimeout(VO.watch);VO.active=null;VO.lastEnd=Date.now();VO.status=err?'Грешка: '+err+' — натисни Тест на гласа':'Готов';voiceStat();voicePump()}
+ try{const u=new SpeechSynthesisUtterance(item.text);const v=chosenVoice();if(v)u.voice=v;u.lang=v?v.lang:'bg-BG';u.volume=clamp(Number(settings.voice.volume)||0,0,1);u.rate=clamp(Number(settings.voice.rate)||1,.7,1.3);u.pitch=clamp(Number(settings.voice.pitch)||1,.6,1.6);
+  u.onstart=()=>{if(gen===VO.generation){VO.played++;VO.status='Говори';voiceStat()}};u.onend=()=>done('');u.onerror=e=>done(e.error||'синтез');
+  VO.active=u;VO.status='Изчакване на гласа';voiceStat();VO.watch=setTimeout(()=>{if(gen===VO.generation){VO.generation++;VO.active=null;VO.lastEnd=Date.now();try{VO.synth.cancel()}catch(e){}VO.status='Гласът не отговори — натисни Тест';voiceStat();voicePump()}},18000);VO.synth.resume();VO.synth.speak(u);return true
+ }catch(e){done(e.message||'синтез');return false}}
+function voicePump(){if(VO.active||VO.timer)return;if(!settings.voice.enabled||settings.audio.mute||!VO.synth){VO.queue.length=0;voiceStat();return}const now=Date.now();VO.queue=VO.queue.filter(x=>x.expires>now&&settings.voice[x.kind]);if(!VO.queue.length){voiceStat();return}
+ const wait=Math.max(0,VO.lastEnd+1000*clamp(Number(settings.voice.gap)||4,1,30)-now);if(wait){VO.timer=setTimeout(()=>{VO.timer=null;voicePump()},wait);return}voiceSpeak(VO.queue.shift())}
+function voiceTest(){voiceStop();if(!settings.voice.enabled||settings.audio.mute){VO.status='Включи гласа и премахни заглушаването';voiceStat();return}voiceSpeak({text:'Хей! Добре дошъл в Пиксел Кът Лайв! Това е тест на автоматичния глас на български.'})}
+function voiceApply(){if(!settings.voice.enabled||settings.audio.mute)voiceStop();else voiceStat()}
+if(VO.synth&&VO.synth.addEventListener)VO.synth.addEventListener('voiceschanged',refreshVoiceList);
+
 /* ===================== queue / events ===================== */
 const queue=[],likeAcc={},streaks={},known={};let eid=1;
 const DIAG={events:{},log:[],reconnects:0,learned:[],unmatched:{},imgOk:0,imgFail:0,wsMsgs:0};
@@ -535,7 +574,7 @@ function parseAny(m,out){out=out||[];if(typeof m==='string'){try{m=JSON.parse(m)
  if(typeof d==='string'){try{d=JSON.parse(d)}catch(e){d=null}}
  if(Array.isArray(d)){d.forEach(x=>{if(typeof x==='string'){try{x=JSON.parse(x)}catch(e){return}}if(x&&typeof x==='object')out.push({ev:evn,d:x})});return out}
  if(d&&typeof d==='object'){out.push({ev:evn,d});return out}out.push({ev:evn,d:m});return out}
-function normEv(e){e=String(e||'').toLowerCase().replace(/^.*[.:\/]/,'');return e==='likes'?'like':e==='gifts'?'gift':e==='shares'?'share':e==='follows'?'follow':e==='members'?'member':e==='chats'?'chat':e}
+function normEv(e){e=String(e||'').toLowerCase().replace(/^.*[.:\/]/,'');return e==='likes'?'like':e==='gifts'?'gift':e==='shares'?'share':e==='follows'?'follow':['members','member','join','joins','roomjoin','room_join','userjoin','user_join','viewerjoin','viewer_join','webcastmembermessage'].includes(e)?'member':e==='chats'?'chat':e}
 function handleMsg(raw,opts){opts=opts||{};let rs=[];const rawS=typeof raw==='string'?raw:JSON.stringify(raw);
  try{parseAny(raw).forEach(x=>{const rec=ingestOne(x.ev,x.d,opts);rec.raw=rawS.slice(0,420);rec.sim=!!opts.sim;DIAG.log.unshift(rec);rs.push(rec)});if(DIAG.log.length>30)DIAG.log.length=30}catch(e){console.error(e)}return rs}
 function ingest(m,opts){return handleMsg(m,opts)}
@@ -549,18 +588,19 @@ function ingestOne(ev0,d,opts){let ev=normEv(ev0);const rec={t:Date.now(),type:e
  if(!u.uniqueId){rec.note='няма потребител';return rec}
  if(u.pic||u.nickname)known[u.uniqueId]=Object.assign(known[u.uniqueId]||{},u.pic?{pic:u.pic}:{},u.nickname?{nick:u.nickname}:{});
  const cap=Math.max(1,settings.queue.giftCap|0||10),add=(res,kind,why,gift)=>{if(enqueue(u,res,kind,why,gift,opts)){rec.entries.push(`${why}:${res}`);return true}rec.note+=' опашката отказа';return false};
- if(ev==='like'){const lc=+(d.likeCount!==undefined?d.likeCount:d.like_count),n=Number.isFinite(lc)&&lc>0?Math.floor(lc):1;rec.likesDelta=n;
+ if(ev==='member'){voiceOffer('join',u);rec.note='влизане на зрител'}
+  else if(ev==='like'){const lc=+(d.likeCount!==undefined?d.likeCount:d.like_count),n=Number.isFinite(lc)&&lc>0?Math.floor(lc):1;rec.likesDelta=n;
   const res=resOf('likes'),thr=Math.max(1,settings.likeThreshold|0||30);
   if(!res){rec.note='харесванията са изключени';return rec}
   likeAcc[u.uniqueId]=(likeAcc[u.uniqueId]||0)+n;const k=Math.floor(likeAcc[u.uniqueId]/thr),made=Math.min(k,cap);likeAcc[u.uniqueId]-=k*thr;
-  for(let i=0;i<made;i++)add(res,'likes','харесвания');rec.acc=likeAcc[u.uniqueId]}
- else if(ev==='share'||(ev==='social'&&/share/i.test(String(d.displayType||d.label||d.action||'')))){rec.type='share';const res=resOf('share');if(!res)rec.note='споделянето е изключено в този режим';else add(res,'share','споделяне')}
+  for(let i=0;i<made;i++)add(res,'likes','харесвания');rec.acc=likeAcc[u.uniqueId];if(rec.entries.length)voiceOffer('likes',u)}
+ else if(ev==='share'||(ev==='social'&&/share/i.test(String(d.displayType||d.label||d.action||'')))){rec.type='share';const res=resOf('share');if(!res)rec.note='споделянето е изключено в този режим';else add(res,'share','споделяне');voiceOffer('share',u)}
  else if(ev==='gift'){
   const id=d.giftId??d.gift_id??gd.giftId??gd.id??gd.gift_id,name=d.giftName||d.gift_name||gd.giftName||gd.name||gd.gift_name||(typeof d.gift==='string'?d.gift:'')||'';
   const byId=giftKeyById(id),byName=giftKeyByName(name),keyG=byId||byName,img=findImg(d,gd);
   rec.gift={id:id===undefined?null:id,name,match:byId&&byName?'id+име':byId?'id':byName?'име':'няма',key:keyG||null};
   if(img)cacheGiftImage(id,name,img,keyG);
-  if(!keyG){rec.note='НЕРАЗПОЗНАТ ПОДАРЪК';const k=(id||'')+'|'+name;DIAG.unmatched[k]=(DIAG.unmatched[k]||0)+1;return rec}
+  if(!keyG){voiceOffer('gift',u);rec.note='НЕРАЗПОЗНАТ ПОДАРЪК';const k=(id||'')+'|'+name;DIAG.unmatched[k]=(DIAG.unmatched[k]||0)+1;return rec}
   if(byName&&!byId&&id!==undefined&&id!==null&&id!==''){settings.learned[String(id)]=keyG;DIAG.learned.push(`${name} → ${id}`);rec.note+=' научен нов id '+id;save()}
   const res=resOf(keyG);if(!res){rec.note+=' подаръкът е изключен в този режим';return rec}
   const rc=Math.max(1,Math.floor(+(d.repeatCount??d.repeat_count??gd.repeatCount??1))||1),re=d.repeatEnd??d.repeat_end,end=re===true||re===1||re==='true',gt=+(d.giftType??d.gift_type??gd.giftType??gd.type??0);
@@ -569,7 +609,7 @@ function ingestOne(ev0,d,opts){let ev=normEv(ev0);const rec={t:Date.now(),type:e
    if(rc>last){units=rc-last;streaks[sk]={n:rc,t:now}}else if(rc===last){units=0}else{units=rc;streaks[sk]={n:rc,t:now}}
    if(end)delete streaks[sk];rec.streak=`${last}→${rc}${end?' край':''}`}
   units=Math.min(units,cap);rec.units=units;
-  for(let i=0;i<units;i++)add(res,'gift',giftByKey(keyG).name,keyG)}
+  for(let i=0;i<units;i++)add(res,'gift',giftByKey(keyG).name,keyG);if(units>0)voiceOffer('gift',u,keyG)}
  return rec}
 const WS={sock:null,state:'off',tries:0,timer:null,msgs:0};
 function wsUrl(){return String(Q.get('ws')||settings.tiktok.ws||'ws://localhost:21213').replace(/\/+$/,'')}
@@ -677,7 +717,7 @@ function update(dt){G.t+=dt;G.clock+=dt;const ds=G.rush?dt*8:dt;
   if(G.entry.idle){G.gapScale=lerp(1,.22,ease(G.tFin/1.0))}
   else{const t=G.tFin;G.gapScale=t<.55?lerp(1,1.62,ease(t/.55)):lerp(1.62,.24,ease((t-.55)/.85));
    const target=Math.min(G.rYV.length,Math.floor(t/.85*G.rYV.length));while(G.finWave<target){const j=G.finWave++;G.rYV[j]+=.27;G.rRotV[j]+=.14}
-   if(t>=1.55)showFinalPortrait(G.entry)}
+   if(t>=1.55){showFinalPortrait(G.entry);if(!G.entry.voiceDone){G.entry.voiceDone=true;voiceOffer('finish',G.entry)}}}
   if(G.tFin>=settings.hold+(G.entry.idle?0:1.55)){G.lastFin=G.tFin;endEntry()}}
  const en=G.phase==='wait'||G.phase==='away'?0:springs(Math.min(ds,.065));if(G.dirty||en>.0015||G.full){writeMatrices();G.dirty=en>.0015}
  if(G.land>0){if(G.phase!=='fin'||G.tFin<1.5)tickSound(((G.stroke&&G.stroke.pan)||0),clamp(G.land/4,.3,1));G.land=0}
@@ -691,7 +731,7 @@ function frame(now){requestAnimationFrame(frame);if(window.__freeze||document.hi
 /* ===================== admin ===================== */
 const getP=(o,p)=>p.split('.').reduce((a,k)=>a&&a[k],o);
 function setP(o,p,v){const ks=p.split('.');const l=ks.pop();ks.reduce((a,k)=>a[k],o)[l]=v}
-function applyLive(){auVol();key.castShadow=true;applyLight();renderGuide();renderNext();if(G.sat&&G.phase!=='wait'){recolor();G.full=true}}
+function applyLive(){auVol();voiceApply();key.castShadow=true;applyLight();renderGuide();renderNext();if(G.sat&&G.phase!=='wait'){recolor();G.full=true}}
 const inp=(p,t='n',a='')=>`<input data-p="${p}" data-t="${t}" type="${t==='n'?'number':t==='b'?'checkbox':t==='r'?'range':t==='d'?'datetime-local':t==='pw'?'password':'text'}" ${t==='b'?(getP(settings,p)?'checked':''):`value="${t==='d'?new Date(getP(settings,p)-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16):esc(getP(settings,p)??'')}"`} ${a}>`;
 const rw=(l,i)=>`<label class="r"><span>${l}</span>${i}</label>`;
 const SAMPLES=[
@@ -712,6 +752,9 @@ ${rw('Начало на промото',inp('promoStart','d'))}${rw('Дни на
 <details><summary>Резолюции и правила</summary>${rw('Харесвания за един запис',inp('likeThreshold','n','min=1'))}<h4>ПРОМО</h4>${resRows('promo')}<h4>СТАНДАРТЕН</h4>${resRows('standard')}</details>
 <details><summary>Рязане</summary>${rw('Множител на скоростта (12 = бързо)',inp('speed','n','min=.25 max=60 step=.25'))}${rw('Задържане на портрета (сек)',inp('hold','n','min=1 max=30'))}<h4>МАКС. СЕКУНДИ ПО РЕЗОЛЮЦИЯ</h4>${[16,32,64,80,96,112,128,144,160,176,192,224,256].map(r=>rw(r+' × '+r,`<input type="number" min="3" data-p="maxSec.${r}" data-t="n" value="${secFor(r)}">`)).join('')}</details>
 <details><summary>Звук</summary>${rw('Главна сила',inp('audio.master','r','min=0 max=1 step=.01'))}${rw('Сила при рязане',inp('audio.cut','r','min=0 max=1.5 step=.01'))}${rw('Заглушаване',inp('audio.mute','b'))}<div class="st">Автоматичен опит за включване на звук. Ако браузърът блокира звука, кликни върху играта или натисни клавиш.</div></details>
+<details open><summary>Автоматичен глас (BG)</summary>${rw('Включен глас',inp('voice.enabled','b'))}${rw('Поздрав при влизане',inp('voice.join','b'))}${rw('При харесвания',inp('voice.likes','b'))}${rw('При споделяне',inp('voice.share','b'))}${rw('При подарък',inp('voice.gift','b'))}${rw('При готов портрет',inp('voice.finish','b'))}${rw('Произнасяй имената',inp('voice.names','b'))}${rw('Глас','<select id="voiceChoice" data-p="voice.voiceURI" data-t="s" style="max-width:60%">'+voiceOptions()+'</select>')}
+${rw('Сила на гласа',inp('voice.volume','r','min=0 max=1 step=.05'))}${rw('Скорост на гласа',inp('voice.rate','r','min=.7 max=1.3 step=.05'))}${rw('Височина на гласа',inp('voice.pitch','r','min=.6 max=1.6 step=.05'))}${rw('Пауза между съобщения (сек.)',inp('voice.gap','n','min=1 max=30'))}
+<div class="st" id="voiceStatus"></div><div class="btns"><button data-act="voiceTest">Тест на гласа</button><button data-act="voiceStop">Спри текущия глас</button><button class="sim" data-act="t:join">Проба: нов зрител</button></div><div class="st">Гласът използва наличните гласове на браузъра. Тестът отключва звука при нужда. Поздравите са максимум веднъж на 3 минути за зрител; подаръците имат приоритет. Това не ограничава участието в играта.</div></details>
 <details><summary>Осветление</summary>${rw('Експозиция',inp('light.exposure','r','min=.3 max=1.4 step=.01'))}${rw('Основна светлина',inp('light.key','r','min=.2 max=2 step=.01'))}${rw('Топлина',inp('light.warmth','r','min=0 max=1 step=.01'))}${rw('Околна среда (отражения)',inp('light.env','r','min=0 max=2 step=.01'))}${rw('Наситеност на цветовете',inp('light.sat','r','min=.5 max=1.6 step=.01'))}</details>
 <details><summary>Опашка и лимити</summary>${rw('Макс. опашка',inp('queue.max','n','min=1 max=1000'))}${rw('Макс. чакащи записи на зрител (0 = без лимит)',inp('queue.perViewer','n','min=0'))}${rw('Макс. записа от едно събитие',inp('queue.giftCap','n','min=1 max=100'))}${rw('Парола за админ',inp('password','pw'))}<div class="btns"><button data-act="clearq">Изчисти опашката</button><button data-act="resetlimits">Нулирай броячите за харесвания</button></div></details>
 <details open><summary>TikFinity диагностика</summary><div class="st"><span class="dot" id="wsdot"></span><span id="wstxt"></span></div>${rw('WebSocket адрес',inp('tiktok.ws','s'))}${rw('Прокси за снимки (префикс)',inp('tiktok.proxy','s'))}
@@ -722,15 +765,17 @@ ${rw('Начало на промото',inp('promoStart','d'))}${rw('Дни на
 <details><summary>Тестови събития (само за диагностика)</summary><div class="st">Тези бутони създават тестови записи — не се ползват по време на LIVE.</div>${rw('Потребител',`<input id="tuser" type="text" value="test_viewer">`)}<div class="btns"><button class="sim" data-act="t:like30">+30 харесвания</button><button class="sim" data-act="t:like95">95 харесвания</button><button class="sim" data-act="t:share">Споделяне</button><button class="sim" data-act="t:rose">Rose</button><button class="sim" data-act="t:fingerheart">Finger Heart</button><button class="sim" data-act="t:donut">Donut</button><button class="sim" data-act="t:handheart">Hand Heart</button><button class="sim" data-act="t:replay">Пусни примерни payload-и</button><button class="sim" data-act="t:skip">Пропусни текущия</button></div></details>
 <details><summary>Пълен екран</summary><div class="btns"><button data-act="fs">Влез / излез</button></div></details>
 <details><summary>Настройки (JSON)</summary><div class="btns"><button data-act="export">Експорт</button><button data-act="import">Импорт</button><button data-act="reset">Нулиране</button></div><textarea id="jsonbox" spellcheck="false"></textarea></details>`;
- A.querySelectorAll('details').forEach((d,i)=>{if(open[i]!==undefined)d.open=open[i]});wsStat()}
+ A.querySelectorAll('details').forEach((d,i)=>{if(open[i]!==undefined)d.open=open[i]});wsStat();voiceStat()}
 let rstArm=0;
 $('admin').addEventListener('input',e=>{const t=e.target,p=t.dataset.p;if(!p)return;let v=t.value;
  if(t.dataset.t==='n')v=v===''?undefined:+v;else if(t.dataset.t==='b')v=t.checked;else if(t.dataset.t==='r')v=+v;else if(t.dataset.t==='d')v=new Date(v).getTime()||Date.now();else if(t.dataset.t==='ids')v=v.split(/[,\s]+/).filter(Boolean).map(x=>/^\d+$/.test(x)?+x:x);
  if(p==='__mode'){if(v==='auto')settings.manualOverride=false;else{settings.manualOverride=true;settings.mode=v}}else if(v!==undefined)setP(settings,p,v);
  save();applyLive()});
-$('admin').addEventListener('change',e=>{if(e.target.dataset.p==='__mode')buildAdmin()});
+$('admin').addEventListener('change',e=>{if(e.target.dataset.p==='__mode')buildAdmin();else if(e.target.dataset.p==='voice.voiceURI')voiceStat()});
 $('admin').addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.act;if(!a)return;const[k,m]=a.split(':');
  if(k==='close')toggleAdmin(false);
+  else if(k==='voiceTest')voiceTest();
+  else if(k==='voiceStop')voiceStop();
  else if(k==='promonow'){settings.promoStart=Date.now();save();buildAdmin();applyLive()}
  else if(k==='clearq'){queue.length=0;renderNext()}
  else if(k==='resetlimits'){for(const x in likeAcc)delete likeAcc[x]}
@@ -744,7 +789,8 @@ $('admin').addEventListener('click',e=>{const a=e.target.dataset&&e.target.datas
  else if(k==='t')testAct(m)});
 function testAct(a){const el=$('tuser'),n=(el&&el.value||'test_viewer').replace(/^@/,''),u={uniqueId:n,nickname:n},o={sim:true};
  const gf={rose:['Rose',5655],fingerheart:['Finger Heart',5487],donut:['Doughnut',5879],handheart:['Hand Heart',5660]};
- if(a==='like30')ingest({event:'like',data:Object.assign({likeCount:30},u)},o);else if(a==='like95')ingest({event:'like',data:Object.assign({likeCount:95},u)},o);
+ if(a==='join')ingest({event:'member',data:{uniqueId:n,nickname:n==='test_viewer'?'Иван':n}},o);
+  else if(a==='like30')ingest({event:'like',data:Object.assign({likeCount:30},u)},o);else if(a==='like95')ingest({event:'like',data:Object.assign({likeCount:95},u)},o);
  else if(a==='share')ingest({event:'share',data:u},o);else if(gf[a])ingest({event:'gift',data:Object.assign({giftName:gf[a][0],giftId:gf[a][1],repeatCount:1},u)},o);
  else if(a==='replay')SAMPLES.forEach(s=>ingest(s,o));else if(a==='skip')skip();
  setTimeout(()=>{if($('admin').classList.contains('open'))buildAdmin()},50)}
@@ -764,7 +810,7 @@ if(Q.get('ws')!=='off')wsConnect();
 if(Q.get('admin')==='1')toggleAdmin(true);
 function ff(sec,step){step=step||1/30;const n=Math.round(sec/step);for(let i=0;i<n;i++)update(step)}
 function ffUntil(fn,max,step){step=step||1/30;let t=0;while(t<max&&!fn()){update(step);t+=step}return t}
-window.PCL={FR,ingest,handleMsg,settings:()=>settings,G,queue,skip,rig,gallery:()=>gallery,KN,cam,scene,block,effMode,WS,AU,DIAG,ff,ffUntil,draw,update,likeAcc,known,key,R,THREE,GI,SVG,giftReal,giftKeyByName,giftKeyById,cacheGiftImage,noRender:b=>{window.__noRender=!!b},freeze:b=>{window.__freeze=!!b},resize,pr:()=>PR,toggleAdmin,buildAdmin,applyLight,SAMPLES,save,applyLive,startAway};
+window.PCL={VO,voiceTest,voiceOffer,voiceStop,FR,ingest,handleMsg,settings:()=>settings,G,queue,skip,rig,gallery:()=>gallery,KN,cam,scene,block,effMode,WS,AU,DIAG,ff,ffUntil,draw,update,likeAcc,known,key,R,THREE,GI,SVG,giftReal,giftKeyByName,giftKeyById,cacheGiftImage,noRender:b=>{window.__noRender=!!b},freeze:b=>{window.__freeze=!!b},resize,pr:()=>PR,toggleAdmin,buildAdmin,applyLight,SAMPLES,save,applyLive,startAway};
 requestAnimationFrame(frame);
 })();
 </script>
