@@ -117,6 +117,23 @@ svg.ic{display:block}
 #admin .gr{grid-template-columns:70px minmax(0,1fr) minmax(0,1fr)}
 #admin .gr .ic{width:60px;height:60px;display:grid;place-items:center;overflow:hidden}
 #admin .gr .ic img,#admin .gr .ic svg{width:58px;height:58px;object-fit:contain;display:block}
+/* Compact live queue in the top safe area */
+#nxt{display:none}
+#r1{gap:12px}
+#cutStatus{font-size:23px;font-weight:650;color:#e8c99a;white-space:nowrap;letter-spacing:.015em}
+#queuePanel{position:absolute;left:58px;top:395px;width:880px;height:63px;display:flex;align-items:center;gap:12px;border-top:1px solid #e8c99a36;padding:8px 0;color:#e9dfd0}
+.idle #queuePanel{top: 288px}
+#queueLabel{font-size:21px;font-weight:700;white-space:nowrap;flex:none}
+#queueNames{display:flex;gap:10px;justify-content:flex-end;align-items:center;min-width:0;flex:1}
+.qitem{min-width:0;flex:1;display:flex;gap:6px;align-items:center;background:#171719b0;border-radius:20px;padding:4px 8px;max-width:205px}
+.qitem img,.qitem .ph{width:39px;height:39px;object-fit:cover;border-radius:50%;background:#c9ae8b30;flex:none}
+.qitem .qnum{font-size:17px;font-weight:700;color:#e8c99a}
+.qitem .qname{font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#queuePanel[hidden]{display:none}
+#cutProgress{position:absolute;left:58px;top:460px;width:880px;height:5px;border-radius:9px;background:#ffffff1a;overflow:hidden}
+.idle #cutProgress{top:353px}
+#cutProgressFill{height:100%;width:0%;background:linear-gradient(90deg,#b98d52,#ffe2ac);border-radius:8px;transition:width .12s linear}
+#finalPortrait{border-color:#e4c28e;box-shadow:0 12px 50px #0009,0 0 42px #f0c28339}
 </style></head><body>
 <main id="liveFrame"><canvas id="gl"></canvas>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -130,9 +147,10 @@ svg.ic{display:block}
 </defs></svg>
 <div id="stage">
 <div id="band"></div>
-<div id="r1"><div id="brand">PIXEL CUT LIVE</div><div class="sp"></div><div class="strip" id="nxt"></div><div class="sep"></div><div class="strip" id="gal"></div></div>
+<div id="r1"><div id="brand">PIXEL CUT LIVE</div><div class="sp"></div><span id="cutStatus"></span><div class="strip" id="nxt"></div><div class="sep"></div><div class="strip" id="gal"></div></div>
 <div id="card"><div id="idleT">PIXEL CUT LIVE</div><div id="ring"><img id="vav" alt=""></div><div id="vt"><div id="vname">—</div><div id="vsub"></div></div></div>
 <div id="guide"><div id="freeGuide"></div><div id="giftGuide"></div></div>
+<div id="queuePanel"><span id="queueLabel"></span><div id="queueNames"></div></div><div id="cutProgress"><div id="cutProgressFill"></div></div>
 <img id="finalPortrait" alt="Профилна снимка на участника">
 </div>
 </main>
@@ -175,6 +193,7 @@ function defaults(){return{
  likeThreshold:30,
  speed:12,fastHDVersion:1,maxSec:{16:28,32:36,64:44,80:48,96:52,112:56,128:60,144:64,160:68,176:72,192:76,224:82,256:88},hold:5,portraitUpgrade:1,studioStyle:1,detailUpgrade:1,
  audio:{master:.7,cut:.7,mute:false},
+  effects:{mode:'auto',burst:true,queue:true},
   voice:{enabled:true,join:true,likes:true,share:true,gift:true,finish:true,names:true,volume:.85,rate:.94,pitch:1,gap:4,voiceURI:'',transliterate:true,aliases:'',naturalVersion:1},
  light:{exposure:.91,key:.87,warmth:.36,env:.78,sat:1},
  queue:{max:200,perViewer:0,giftCap:10,freeCooldown:180,oneFree:true},
@@ -352,6 +371,20 @@ function parkFor(kind){return kind==='chef'?PK({x:3.92,z:.6,yaw:Math.PI/2,pitch:
 function lerpPose(a,b,t){const o={};for(const k in a)o[k]=a[k]+(b[k]-a[k])*t;return o}
 const KN={chef:makeKnife('chef'),santoku:makeKnife('santoku')};
 KN.chef.pose=parkFor('chef');KN.santoku.pose=parkFor('santoku');
+const LASER=(()=>{const g=new THREE.Group(),core=new THREE.Mesh(new THREE.BoxGeometry(1,.018,.018),new THREE.MeshBasicMaterial({color:0xc9ffff,toneMapped:false})),glow=new THREE.Mesh(new THREE.BoxGeometry(1,.07,.07),new THREE.MeshBasicMaterial({color:0x00d9ff,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));g.add(core,glow);const tip=new THREE.Mesh(new THREE.SphereGeometry(.067,12,8),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}));g.add(tip);scene.add(g);g.visible=false;const light=new THREE.PointLight(0x20dfff,0,3.8,2);scene.add(light);return{g,core,glow,tip,light}})();
+const FX_LABEL={chef:'НОЖ',santoku:'САНТОКУ',laser:'ЛАЗЕР'};
+let fxIndex=0;
+function pickCutMode(){const m=settings.effects.mode;return Object.hasOwn(FX_LABEL,m)?m:['chef','santoku','laser'][fxIndex++%3]}
+function laserOff(){LASER.g.visible=false;LASER.light.intensity=0}
+function laserScan(l,u,tw){const dv=l.dir==='v',p=clamp(u/.82,0,1),len=Math.max(.025,S*p);const x=dv?tw:-S/2,z=dv?-S/2:tw;
+ LASER.g.visible=true;LASER.g.position.set(x,.35,z);LASER.g.rotation.y=dv?-Math.PI/2:0;
+ LASER.core.position.x=LASER.glow.position.x=len/2;LASER.core.scale.x=LASER.glow.scale.x=len;LASER.tip.position.x=len;LASER.light.position.set(dv?tw:x+len,.55,dv?z+len:tw);LASER.light.intensity=2.3;
+}
+function stepLaser(s,dt){s.u=Math.min(1,s.u+dt/s.dur);const l=s.l[0],tw=lineWorld(l),dv=l.dir==='v';laserScan(l,s.u,tw);
+ for(const k of ['chef','santoku'])KN[k].pose=lerpPose(KN[k].pose,parkFor(k),Math.min(1,dt*12));
+ if(!s.hit&&s.u>=.66){s.hit=true;s.l.forEach(applyLine);recolor();G.dirty=true;spawnCut(l);for(let i=0;i<5;i++){const p=(Math.random()-.5)*S;spawnSpark(dv?tw:p,.37,dv?p:tw)}hudStats();cutSound(dv?clamp(tw/(S/2),-.8,.8):0,.55,s.k);rig.push=Math.min(.75,rig.push+.18)}
+ if(s.u>=1){G.li+=s.k;G.stroke=null}}
+
 function applyPose(k){const p=k.pose,g=k.g,cy=Math.cos(p.yaw),sy=Math.sin(p.yaw),lay=p.lay||0;
  g.position.set(p.x+p.ax*cy,lerp(p.cl-k.lowest(p.pitch),.2,lay),p.z-p.ax*sy);g.rotation.set(p.roll-lay*Math.PI/2,p.yaw,p.pitch);g.visible=!(p.cl>7.5&&p.x>10);G.shadowDirty=true}
 
@@ -390,7 +423,7 @@ function startingGrid(N,isIdle){const all=buildLines(N),seedDepth=Math.min(Math.
 function seedMotion(axis){const n=axis.length-1,zero=()=>Array(n).fill(0),gp=zero();for(let i=1;i<n;i++)gp[i]=.003;const total=gp.reduce((a,b)=>a+b,0);let run=0;const off=gp.map(g=>{run+=g;return run-total/2});return{zero,gp,off}}
 
 function startEntry(e){
- hideFinalPortrait();noteFree(e); const N=e.res;G.entry=e;G.N=N;G.rush=false;const px=downsample(e.portrait,N);G.pc=px;portraitMap.image=e.portrait;portraitMap.needsUpdate=true;const id=px.getContext('2d',{willReadFrequently:true}).getImageData(0,0,N,N).data;G.px=id;
+ hideFinalPortrait();noteFree(e); const N=e.res;G.entry=e;G.cutMode=pickCutMode();G.burst=0;laserOff();G.N=N;G.rush=false;const px=downsample(e.portrait,N);G.pc=px;portraitMap.image=e.portrait;portraitMap.needsUpdate=true;const id=px.getContext('2d',{willReadFrequently:true}).getImageData(0,0,N,N).data;G.px=id;
  const W1=N+1,sat=new Float64Array(W1*W1*3);
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const p=(y*N+x)*4,a=((y+1)*W1+x+1)*3,l=((y+1)*W1+x)*3,u=(y*W1+x+1)*3,ul=(y*W1+x)*3;for(let c=0;c<3;c++)sat[a+c]=id[p+c]+sat[l+c]+sat[u+c]-sat[ul+c]}
  G.sat=sat;const initial=startingGrid(N,e.idle);G.lines=initial.lines;G.li=0;G.done=0;G.total=G.lines.length;G.xs=initial.axis.slice();G.ys=initial.axis.slice();
@@ -420,9 +453,9 @@ function spawnCut(l){const N=G.N,px=G.px,lw=lineWorld(l),n=5+Math.floor(Math.ran
   const c=[px[pi],px[pi+1],px[pi+2]];spawnCrumb(x,.07+Math.random()*T*.60,z,c[0],c[1],c[2],.65,clamp(cell*.56,.021,.075))}}
 function newStroke(){const lines=G.lines,l0=lines[G.li],speed=clamp(Number(settings.speed)||12,.25,60),budget=secFor(G.N)/(speed*(G.rush?12:1)),left=Math.max(.12,budget-G.tCut-.25),per=left*G.wt(l0)/G.w[G.li],minS=G.rush?.075:speed>=8?.115:speed>3?.16:.23;
  let k=Math.max(1,Math.ceil(minS/per)),run=1;while(G.li+run<lines.length&&lines[G.li+run].dir===l0.dir&&lines[G.li+run].level===l0.level)run++;k=Math.min(k,run,speed>=8?48:18);
- const dur=clamp(per*k,minS,2.4),kind='chef',other='santoku';
+ const dur=clamp(per*k,minS,2.4),kind=G.cutMode==='santoku'?'santoku':'chef',other=kind==='chef'?'santoku':'chef';
  return{l:lines.slice(G.li,G.li+k),k,dur,u:0,hit:false,kind,other,p0:Object.assign({},KN[kind].pose),po:Object.assign({},KN[other].pose)}}
-function stepStroke(dt){const s=G.stroke;s.u=Math.min(1,s.u+dt/s.dur);const u=s.u,l=s.l[0],kn=KN[s.kind],tw=lineWorld(l),dv=l.dir==='v',yaw=dv?Math.PI/2:0,tx=dv?tw:0,tz=dv?0:tw;
+function stepStroke(dt){const s=G.stroke;if(G.cutMode==='laser'){stepLaser(s,dt);return}laserOff();s.u=Math.min(1,s.u+dt/s.dur);const u=s.u,l=s.l[0],kn=KN[s.kind],tw=lineWorld(l),dv=l.dir==='v',yaw=dv?Math.PI/2:0,tx=dv?tw:0,tz=dv?0:tw;
  const RL=dv?-.26:0,Hh=PK({x:tx,z:tz,yaw,pitch:-.12,cl:T+1.45,ax:.45,roll:RL}),Aa=PK({x:tx,z:tz,yaw,pitch:-.32,cl:.8,ax:-.1,roll:RL}),Bb=PK({x:tx,z:tz,yaw,pitch:-.012,cl:-.014,ax:.62,roll:RL}),Rc=PK({x:tx,z:tz,yaw,pitch:0,cl:.08,ax:.68,roll:RL});let p;
  if(u<.3){const e=eio(u/.3);p=lerpPose(s.p0,s.p0.cl>7?PK({x:tx+6,z:tz,yaw,pitch:-.12,cl:T+4,ax:.45}):s.p0,s.p0.cl>7?0:0);p=lerpPose(s.p0,Hh,e);p.cl+=Math.sin(Math.PI*e)*.3}
  else if(u<.44)p=lerpPose(Hh,Aa,eio((u-.3)/.14));
@@ -678,13 +711,15 @@ function renderGuide(){const it=guideItems(),free=it.filter(([k])=>k==='like'||k
  $('freeGuide').innerHTML=free.map(([k,t,r])=>`<span class="it">${iconHTML(k)}<span class="guideCopy"><b>${esc(t)}</b><small>${r}×${r}${freeCooldownMs()>0?' · 1/'+(freeCooldownMs()%60000===0?freeCooldownMs()/60000+' мин':freeCooldownMs()/1000+' сек'):' · портрет'}</small></span></span>`).join('');
  const levels={rose:'Детайлен',fingerheart:'Фин',donut:'Премиум',handheart:'Макс. детайл'};
  $('giftGuide').innerHTML=gifts.map(([k,t,r])=>`<span class="it" title="${esc(t)}" aria-label="${esc(t)} ${r}×${r}">${iconHTML(k)}<span class="guideCopy"><b>${esc(levels[k]||t)}</b><small>${r}×${r}</small></span></span>`).join('')}
-function renderNext(){const n=queue.slice(0,4),el=$('nxt');el.innerHTML=n.map(e=>e.thumb?`<img src="${e.thumb}" alt="">`:`<div class="ph"></div>`).join('')+(queue.length>4?`<span class="more">+${queue.length-4}</span>`:'')}
+function renderNext(){const n=queue.slice(0,3);$('queuePanel').hidden=!settings.effects.queue;txt('queueLabel',queue.length?'Опашка: '+queue.length:'Няма чакащи');
+ $('queueNames').innerHTML=n.map((e,i)=>'<div class="qitem" title="'+esc(e.uniqueId)+'"><span class="qnum">'+(i+1)+'</span>'+(e.thumb?'<img src="'+esc(e.thumb)+'" alt="">':'<div class="ph"></div>')+'<span class="qname">'+esc(e.nickname||e.uniqueId)+'</span></div>').join('')+(queue.length>3?'<span class="more">+'+(queue.length-3)+'</span>':'');
+}
 function renderGallery(){$('gal').innerHTML=gallery.slice(0,5).map(it=>`<img src="${it.img}" alt="">`).join('')}
 function refreshIcons(){renderGuide();hudViewer();if($('admin').classList.contains('open'))buildAdmin()}
-function hudStats(){}
+function hudStats(){const pct=G.phase==='fin'?100:G.total?Math.round(100*G.done/G.total):0;txt('cutStatus',G.entry?(FX_LABEL[G.cutMode]||'НОЖ')+' · '+pct+'%':'');$('cutProgressFill').style.width=pct+'%'}
 let lastHud='';
 function hudViewer(){const e=G.entry,real=e&&!e.idle&&G.phase!=='wait';$('stage').classList.toggle('idle',!real);
- if(!real){return}
+ hudStats();if(!real){return}
  const nm='@'+e.uniqueId;txt('vname',nm);if(e.thumb&&$('vav').getAttribute('src')!==e.thumb)$('vav').src=e.thumb;
  const thx=G.phase==='fin'?'<span class="thx">Благодарим ти!</span>':'',ic=e.gift?iconHTML(e.gift):e.kind==='share'?SVG.share:SVG.like;
  const label=e.gift?'Подарък':e.kind==='share'?'Споделяне':'Харесвания';const h=`${ic}<span>${label}</span>${thx?'<span>·</span>'+thx:''}`;if(h!==lastHud){$('vsub').innerHTML=h;lastHud=h}}
@@ -695,13 +730,13 @@ function showFinalPortrait(e){if(!e||e.idle)return;const im=$('finalPortrait');i
  im.onload=()=>{if(im.dataset.entry===id&&G.entry===e&&G.phase==='fin')im.classList.add('show')};
  im.onerror=()=>{if(im.dataset.entry===id)im.classList.remove('show')};
  try{if(e.realPic&&e.portrait)im.src=e.portrait.toDataURL('image/png');else if(e.pic)im.src=e.pic;else return}catch(err){if(e.pic)im.src=e.pic}}
-function startFinish(){G.phase='fin';G.tFin=0;G.finWave=0;const e=G.entry;if(!e.idle)rig.push=Math.max(rig.push,.6);
+function startFinish(){laserOff();G.burst=0;G.phase='fin';G.tFin=0;G.finWave=0;G.fxSparked=false;const e=G.entry;if(!e.idle)rig.push=Math.max(rig.push,.6);
  if(!e.idle){const t=mkc(96,96);t.x.imageSmoothingEnabled=true;t.x.imageSmoothingQuality='high';t.x.drawImage(e.realPic?e.portrait:G.pc,0,0,t.c.width,t.c.height);
   gallery.unshift({name:e.uniqueId,res:G.N,img:t.c.toDataURL('image/png')});gallery=gallery.slice(0,12);try{localStorage.setItem(LGK,JSON.stringify(gallery))}catch(err){}renderGallery();G.finished++}
  hudViewer()}
-function endEntry(){hideFinalPortrait();G.entry=null;G.phase='wait';G.N=0;G.rush=false;G.yield=false;G.waitT=0;block.count=0;block.visible=false;blobs.visible=false;blobs.count=0;block.position.set(0,0,0);blobs.position.set(0,0,0);lastHud='';hudViewer()}
-function startAway(){hideFinalPortrait();G.phase='away';G.tAway=0;G.stroke=null;G.lastAway=G.clock}
-function skip(){if(G.phase==='wait'||!G.N)return;G.stroke=null;G.li=G.lines.length;G.phase='cut';const l=G.lines;for(let i=G.done;i<l.length;i++)applyLine(l[i]);recolor();G.dirty=true;G.full=true;G.li=l.length;G.settle=1}
+function endEntry(){laserOff();G.burst=0;hideFinalPortrait();G.entry=null;G.phase='wait';G.N=0;G.rush=false;G.yield=false;G.waitT=0;block.count=0;block.visible=false;blobs.visible=false;blobs.count=0;block.position.set(0,0,0);blobs.position.set(0,0,0);lastHud='';hudViewer()}
+function startAway(){laserOff();G.burst=0;hideFinalPortrait();G.phase='away';G.tAway=0;G.stroke=null;G.lastAway=G.clock}
+function skip(){laserOff();if(G.phase==='wait'||!G.N)return;G.stroke=null;G.li=G.lines.length;G.phase='cut';const l=G.lines;for(let i=G.done;i<l.length;i++)applyLine(l[i]);recolor();G.dirty=true;G.full=true;G.li=l.length;G.settle=1}
 
 /* ===================== springs + matrices (dirty ranges) ===================== */
 function springs(dt){const K=250,Cd=2*.3*Math.sqrt(K),Ky=170,Cy=8,Kr=190,Cr=2*.25*Math.sqrt(Kr);let en=0;const n=Math.min(8,Math.ceil(dt/.0083)),hh=dt/n,sc=G.gapScale;
@@ -721,7 +756,9 @@ function writeMatrices(){const xs=G.xs,ys=G.ys,nc=xs.length-1,nr=ys.length-1,a=b
  for(let j=0;j<nr;j++){_rz[j]=(ys[j]+ys[j+1])/2*u-S/2+G.rOff[j];_rd[j]=(ys[j+1]-ys[j])*u-Math.min(.0015,u*.04);_rsn[j]=Math.sin(G.rRot[j]);_rcs[j]=Math.cos(G.rRot[j])}
  for(let i=c0;i<=c1;i++){const ca=_ccs[i],sa=_csn[i],w=_cw[i],cx=_cs[i],cy=G.cY[i]+dY,lf1=Math.abs(sa)*w*.5;for(let j=0;j<nr;j++){const idx=i*nr+j,o=idx*16,h=hg[idx],cb=_rcs[j],sb=_rsn[j],d=_rd[j];
   a[o]=ca*w;a[o+1]=sa*w;a[o+2]=0;a[o+3]=0;a[o+4]=-sa*cb*h;a[o+5]=ca*cb*h;a[o+6]=sb*h;a[o+7]=0;a[o+8]=sa*sb*d;a[o+9]=-ca*sb*d;a[o+10]=cb*d;a[o+11]=0;
-  a[o+12]=cx;a[o+13]=h*.5+cy+G.rY[j]+lf1+Math.abs(sb)*d*.5;a[o+14]=_rz[j];a[o+15]=1}}
+  const burst=G.burst||0;
+  if(burst>0){const seed=((Math.imul(i+1,73856093)^Math.imul(j+1,19349663))>>>0)%997/997,scatter=.28+.38*seed;a[o+12]=cx+burst*(cx*scatter+(seed-.5)*.24);a[o+13]=h*.5+cy+G.rY[j]+lf1+Math.abs(sb)*d*.5+burst*(.18+seed*.8);a[o+14]=_rz[j]+burst*(_rz[j]*scatter+(.5-seed)*.26)}
+  else{a[o+12]=cx;a[o+13]=h*.5+cy+G.rY[j]+lf1+Math.abs(sb)*d*.5;a[o+14]=_rz[j]}a[o+15]=1}}
  const ur=block.instanceMatrix.updateRange;if(c0===0&&c1===nc-1){ur.offset=0;ur.count=-1}else{ur.offset=c0*nr*16;ur.count=(c1-c0+1)*nr*16}
  block.instanceMatrix.needsUpdate=true;G.shadowDirty=true;G.full=false}
 
@@ -734,12 +771,14 @@ function update(dt){G.t+=dt;G.clock+=dt;const ds=G.rush?dt*8:dt;
  if(G.phase==='wait'){G.waitT+=dt;beginNext();for(const k of['chef','santoku'])KN[k].pose=lerpPose(KN[k].pose,parkFor(k),Math.min(1,dt*3))}
  else if(G.phase==='drop'){if(G.dropY===0&&G.dropV===0){G.phase='cut';G.tCut=0}}
  else if(G.phase==='cut'){G.tCut+=ds;
-  if(!G.stroke){if(G.yield&&G.li<G.lines.length)startAway();else if(G.li>=G.lines.length){G.settle+=ds;for(const k of['chef','santoku'])KN[k].pose=lerpPose(KN[k].pose,parkFor(k),Math.min(1,ds*2));if(G.settle>(settings.speed>=8?.38:.9))startFinish()}else G.stroke=newStroke()}
+  if(!G.stroke){if(G.yield&&G.li<G.lines.length)startAway();else if(G.li>=G.lines.length){laserOff();G.settle+=ds;for(const k of['chef','santoku'])KN[k].pose=lerpPose(KN[k].pose,parkFor(k),Math.min(1,ds*2));if(G.settle>(settings.speed>=8?.38:.9))startFinish()}else G.stroke=newStroke()}
   if(G.stroke)stepStroke(ds)}
  else if(G.phase==='away'){G.tAway+=dt;const p=eio(G.tAway/1.4);block.position.set(-p*(S+9),p*1.2,0);blobs.position.copy(block.position);G.shadowDirty=true;for(const k of['chef','santoku'])KN[k].pose=lerpPose(KN[k].pose,parkFor(k),Math.min(1,dt*4));if(G.tAway>=1.4)endEntry()}
  else if(G.phase==='fin'){G.tFin+=ds;for(const k of['chef','santoku'])KN[k].pose=lerpPose(KN[k].pose,parkFor(k),Math.min(1,ds*2.2));
   if(G.entry.idle){G.gapScale=lerp(1,.22,ease(G.tFin/1.0))}
-  else{const t=G.tFin;G.gapScale=t<.55?lerp(1,1.62,ease(t/.55)):lerp(1.62,.24,ease((t-.55)/.85));
+  else{const t=G.tFin;const oldBurst=G.burst;G.burst=settings.effects.burst?(t<.58?smooth(t/.58)*.60:t<1.38?(1-smooth((t-.58)/.8))*.60:0):0;if(oldBurst!==G.burst)G.full=true;
+   if(t>=.50&&!G.fxSparked&&settings.effects.burst){G.fxSparked=true;for(let i=0;i<28;i++){const ang=i/28*6.283;spawnSpark(Math.cos(ang)*2.5,.9,Math.sin(ang)*2.5)}}
+   G.gapScale=t<.55?lerp(1,1.62,ease(t/.55)):lerp(1.62,.24,ease((t-.55)/.85));
    const target=Math.min(G.rYV.length,Math.floor(t/.85*G.rYV.length));while(G.finWave<target){const j=G.finWave++;G.rYV[j]+=.27;G.rRotV[j]+=.14}
    if(t>=1.55){showFinalPortrait(G.entry);if(!G.entry.voiceDone){G.entry.voiceDone=true;voiceOffer('finish',G.entry)}}}
   if(G.tFin>=settings.hold+(G.entry.idle?0:1.55)){G.lastFin=G.tFin;endEntry()}}
@@ -775,6 +814,7 @@ ${rw('Начало на промото',inp('promoStart','d'))}${rw('Дни на
 <details><summary>Подаръци (имена, ID, снимки)</summary>${giftRows()}<div class="st">Разпознаване по ID ИЛИ по име (малки букви, без интервали и знаци). Научени ID: ${esc(JSON.stringify(settings.learned))}</div></details>
 <details><summary>Резолюции и правила</summary>${rw('Харесвания за един запис',inp('likeThreshold','n','min=1'))}<h4>ПРОМО</h4>${resRows('promo')}<h4>СТАНДАРТЕН</h4>${resRows('standard')}</details>
 <details><summary>Рязане</summary>${rw('Множител на скоростта (12 = бързо)',inp('speed','n','min=.25 max=60 step=.25'))}${rw('Задържане на портрета (сек)',inp('hold','n','min=1 max=30'))}<h4>МАКС. СЕКУНДИ ПО РЕЗОЛЮЦИЯ</h4>${[16,32,64,80,96,112,128,144,160,176,192,224,256].map(r=>rw(r+' × '+r,`<input type="number" min="3" data-p="maxSec.${r}" data-t="n" value="${secFor(r)}">`)).join('')}</details>
+<details open><summary>Ефекти и опашка</summary>${rw('Вид рязане','<select data-p="effects.mode" data-t="s">'+[['auto','Автоматично редуване'],['chef','Класически нож'],['santoku','Сантоку'],['laser','Лазер']].map(([v,l])=>'<option value="'+v+'" '+(settings.effects.mode===v?'selected':'')+'>'+l+'</option>').join('')+'</select>')}${rw('Разпръскване и събиране на кубчетата',inp('effects.burst','b'))}${rw('Показвай опашката',inp('effects.queue','b'))}<div class="st">Новият вид рязане се прилага от следващия портрет. Редът и правилата на участие остават същите.</div></details>
 <details><summary>Звук</summary>${rw('Главна сила',inp('audio.master','r','min=0 max=1 step=.01'))}${rw('Сила при рязане',inp('audio.cut','r','min=0 max=1.5 step=.01'))}${rw('Заглушаване',inp('audio.mute','b'))}<div class="st">Автоматичен опит за включване на звук. Ако браузърът блокира звука, кликни върху играта или натисни клавиш.</div></details>
 <details open><summary>Автоматичен глас (BG)</summary>${rw('Включен глас',inp('voice.enabled','b'))}${rw('Поздрав при влизане',inp('voice.join','b'))}${rw('При харесвания',inp('voice.likes','b'))}${rw('При споделяне',inp('voice.share','b'))}${rw('При подарък',inp('voice.gift','b'))}${rw('При готов портрет',inp('voice.finish','b'))}${rw('Произнасяй имената',inp('voice.names','b'))}${rw('Глас','<select id="voiceChoice" data-p="voice.voiceURI" data-t="s" style="max-width:60%">'+voiceOptions()+'</select>')}
 ${rw('Сила на гласа',inp('voice.volume','r','min=0 max=1 step=.05'))}${rw('Скорост на гласа',inp('voice.rate','r','min=.7 max=1.3 step=.05'))}${rw('Височина на гласа',inp('voice.pitch','r','min=.6 max=1.6 step=.05'))}${rw('Пауза между съобщения (сек.)',inp('voice.gap','n','min=1 max=30'))}
@@ -835,7 +875,7 @@ if(Q.get('ws')!=='off')wsConnect();
 if(Q.get('admin')==='1')toggleAdmin(true);
 function ff(sec,step){step=step||1/30;const n=Math.round(sec/step);for(let i=0;i<n;i++)update(step)}
 function ffUntil(fn,max,step){step=step||1/30;let t=0;while(t<max&&!fn()){update(step);t+=step}return t}
-window.PCL={freeLast,freeBlocked,voiceName,VO,voiceTest,voiceOffer,voiceStop,FR,ingest,handleMsg,settings:()=>settings,G,queue,skip,rig,gallery:()=>gallery,KN,cam,scene,block,effMode,WS,AU,DIAG,ff,ffUntil,draw,update,likeAcc,known,key,R,THREE,GI,SVG,giftReal,giftKeyByName,giftKeyById,cacheGiftImage,noRender:b=>{window.__noRender=!!b},freeze:b=>{window.__freeze=!!b},resize,pr:()=>PR,toggleAdmin,buildAdmin,applyLight,SAMPLES,save,applyLive,startAway};
+window.PCL={LASER,pickCutMode,freeLast,freeBlocked,voiceName,VO,voiceTest,voiceOffer,voiceStop,FR,ingest,handleMsg,settings:()=>settings,G,queue,skip,rig,gallery:()=>gallery,KN,cam,scene,block,effMode,WS,AU,DIAG,ff,ffUntil,draw,update,likeAcc,known,key,R,THREE,GI,SVG,giftReal,giftKeyByName,giftKeyById,cacheGiftImage,noRender:b=>{window.__noRender=!!b},freeze:b=>{window.__freeze=!!b},resize,pr:()=>PR,toggleAdmin,buildAdmin,applyLight,SAMPLES,save,applyLive,startAway};
 requestAnimationFrame(frame);
 })();
 </script>
