@@ -134,6 +134,14 @@ svg.ic{display:block}
 .idle #cutProgress{top:353px}
 #cutProgressFill{height:100%;width:0%;background:linear-gradient(90deg,#b98d52,#ffe2ac);border-radius:8px;transition:width .12s linear}
 #finalPortrait{border-color:#e4c28e;box-shadow:0 12px 50px #0009,0 0 42px #f0c28339}
+
+#ring{background:var(--frameAccent,#d4b68c)}#brand{font-size:29px;letter-spacing:.13em;white-space:nowrap}#r1{gap:9px}#cutStatus{font-size:23px}
+#gal{display:flex;gap:4px;flex-shrink:0}#gal:empty{display:none}#gal img{width:38px;height:38px;border-radius:6px;border:1px solid #d5b58c}
+#showCaption{position:absolute;left:58px;top:475px;width:880px;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:45px;padding:5px 0;color:#f5e5c7;text-shadow:0 2px 6px #000;white-space:nowrap}
+.idle #showCaption{top:367px}#styleTag{font-size:34px;font-weight:850;letter-spacing:.055em;text-transform:uppercase;max-width:65%;overflow:hidden;text-overflow:ellipsis}#nextETA{font-size:25px;font-weight:650;color:#fff4dc;text-align:right}
+#band{height:540px}.idle #band{height:430px}
+#finalPortrait{border:10px solid var(--frameAccent,#e4c28e);border-radius:16px;background:#1a1715;box-shadow:0 12px 55px #000b,0 0 32px var(--frameAccent,#e4c28e);opacity:0;visibility:hidden;transform:perspective(1200px) translateY(100px) rotateX(43deg) rotateY(-12deg) scale(.80);transition:opacity .42s ease,transform .64s cubic-bezier(.15,.83,.3,1),visibility .42s;will-change:transform,opacity}
+#finalPortrait.show{opacity:1;visibility:visible;transform:perspective(1200px) translateY(0) rotateX(0) rotateY(0) scale(1)}
 </style></head><body>
 <main id="liveFrame"><canvas id="gl"></canvas>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -150,7 +158,7 @@ svg.ic{display:block}
 <div id="r1"><div id="brand">PIXEL CUT LIVE</div><div class="sp"></div><span id="cutStatus"></span><div class="strip" id="nxt"></div><div class="sep"></div><div class="strip" id="gal"></div></div>
 <div id="card"><div id="idleT">PIXEL CUT LIVE</div><div id="ring"><img id="vav" alt=""></div><div id="vt"><div id="vname">—</div><div id="vsub"></div></div></div>
 <div id="guide"><div id="freeGuide"></div><div id="giftGuide"></div></div>
-<div id="queuePanel"><span id="queueLabel"></span><div id="queueNames"></div></div><div id="cutProgress"><div id="cutProgressFill"></div></div>
+<div id="queuePanel"><span id="queueLabel"></span><div id="queueNames"></div></div><div id="cutProgress"><div id="cutProgressFill"></div></div><div id="showCaption"><span id="styleTag"></span><span id="nextETA"></span></div>
 <img id="finalPortrait" alt="Профилна снимка на участника">
 </div>
 </main>
@@ -195,7 +203,8 @@ function defaults(){return{
  audio:{master:.7,cut:.7,mute:false},
   effects:{mode:'auto',burst:true,queue:true,wave:true,cinema:true,gap:1.28},
   cubes:{enabled:true,text:'PIXEL',strength:.72,style:'engraved',idlePalette:'auto'},
-  voice:{enabled:true,join:true,likes:true,share:true,gift:true,finish:true,names:true,volume:.85,rate:.94,pitch:1,gap:4,voiceURI:'',transliterate:true,aliases:'',naturalVersion:1},
+  show:{style:'auto',gallery:true,eta:true,frame:true},
+  voice:{enabled:true,join:true,likes:true,share:true,gift:true,finish:true,intro:true,names:true,volume:.85,rate:.94,pitch:1,gap:4,voiceURI:'',transliterate:true,aliases:'',naturalVersion:1},
  light:{exposure:.91,key:.87,warmth:.36,env:.78,sat:1},
  queue:{max:200,perViewer:0,giftCap:10,freeCooldown:60,oneFree:true,splitFreeVersion:1},
  tiktok:{ws:'ws://localhost:21213',proxy:''},password:''}}
@@ -299,8 +308,19 @@ function applyCubeDesign(){const opt=settings.cubes||{},text=String(opt.text||'P
 }
 applyCubeDesign();
 const bmat=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.36,metalness:0,clearcoat:.28,clearcoatRoughness:.37,envMapIntensity:.35});bmat.userData.e0=.35;envMats.push(bmat);
+const PORTRAIT_STYLES=[
+ {name:'Кристален портрет',accent:0xbfe9ff,frame:'#acebff',rough:.24,metal:.06,coat:.78},
+ {name:'Златен портрет',accent:0xe9b759,frame:'#efc469',rough:.32,metal:.15,coat:.58},
+ {name:'Леден портрет',accent:0x81d8ed,frame:'#b6f4ff',rough:.28,metal:.03,coat:.62},
+ {name:'Огнен портрет',accent:0xe78a54,frame:'#fcb261',rough:.36,metal:.07,coat:.50},
+ {name:'Керамична мозайка',accent:0xd9c4a8,frame:'#e5d0ad',rough:.53,metal:0,coat:.32}
+];
+const showTint={value:new THREE.Color(PORTRAIT_STYLES[0].accent)},showKind={value:0};let showNo=0;
+function selectPortraitStyle(e){let cfg=settings.show||{},i=cfg.style==='auto'?showNo++%PORTRAIT_STYLES.length:clamp(Number(cfg.style)||0,0,PORTRAIT_STYLES.length-1)|0;e.showStyle=i;const theme=PORTRAIT_STYLES[i];showKind.value=i;showTint.value.setHex(theme.accent);bmat.roughness=theme.rough;bmat.metalness=theme.metal;bmat.clearcoat=theme.coat;
+ sweepL.color.setHex(theme.accent);document.documentElement.style.setProperty('--frameAccent',theme.frame);txt('styleTag',theme.name);$('styleTag').style.color=theme.frame;
+}
 bmat.onBeforeCompile=sh=>{
- sh.uniforms.uPortraitMap={value:portraitMap};sh.uniforms.uCubeStamp={value:cubeStampMap};sh.uniforms.uCubeStampStrength=cubeStampUniform;
+ sh.uniforms.uPortraitMap={value:portraitMap};sh.uniforms.uShowTint=showTint;sh.uniforms.uShowKind=showKind;sh.uniforms.uCubeStamp={value:cubeStampMap};sh.uniforms.uCubeStampStrength=cubeStampUniform;
  sh.vertexShader=sh.vertexShader.replace('#include <common>',`#include <common>
  attribute vec4 aPhotoRect;
  varying vec2 vPhotoUV;
@@ -316,6 +336,8 @@ bmat.onBeforeCompile=sh=>{
  `);
  sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
  uniform sampler2D uPortraitMap;
+ uniform vec3 uShowTint;
+ uniform float uShowKind;
  uniform sampler2D uCubeStamp;
  uniform float uCubeStampStrength;
  varying vec2 vPhotoUV;
@@ -327,6 +349,15 @@ bmat.onBeforeCompile=sh=>{
  vec3 picture=texture2D(uPortraitMap,vPhotoUV).rgb;
  float topMix=clamp(vCubeTop,0.,1.);
  vec3 surface=mix(diffuseColor.rgb*.76,mix(diffuseColor.rgb,picture,.80),topMix);
+ float tone=dot(surface,vec3(.2126,.7152,.0722));
+ vec3 chroma=uShowTint*(.30+tone*.85);
+ float amount=mix(.40,.12,topMix);
+ if(uShowKind<.5){float facet=abs(sin((vCubeLocal.x-vCubeLocal.z)*18.+vCubeLocal.y*4.));chroma*=.80+.35*facet;amount=mix(.44,.07,topMix);}
+ else if(uShowKind<1.5){chroma*=1.12;amount=mix(.46,.13,topMix);}
+ else if(uShowKind<2.5){chroma*=1.10;amount=mix(.43,.11,topMix);}
+ else if(uShowKind<3.5){float ember=.80+.30*sin((vCubeLocal.x+vCubeLocal.z)*9.+vCubeLocal.y*8.);chroma*=ember;amount=mix(.43,.11,topMix);}
+ else{amount=mix(.25,.05,topMix);}
+ surface=mix(surface,chroma,amount);
  vec2 localXZ=abs(vCubeLocal.xz);
  float edgeD=.5-max(localXZ.x,localXZ.y);
  float bevel=smoothstep(.0,.075,edgeD);
@@ -459,7 +490,7 @@ function startingGrid(N,isIdle){const all=buildLines(N),seedDepth=Math.min(Math.
 function seedMotion(axis){const n=axis.length-1,zero=()=>Array(n).fill(0),gp=zero();for(let i=1;i<n;i++)gp[i]=.004;const total=gp.reduce((a,b)=>a+b,0);let run=0;const off=gp.map(g=>{run+=g;return run-total/2});return{zero,gp,off}}
 
 function startEntry(e){
- hideFinalPortrait();noteFree(e); const N=e.res;G.entry=e;G.cutMode=pickCutMode();G.burst=0;laserOff();G.N=N;G.rush=false;const px=downsample(e.portrait,N);G.pc=px;portraitMap.image=e.portrait;portraitMap.needsUpdate=true;const id=px.getContext('2d',{willReadFrequently:true}).getImageData(0,0,N,N).data;G.px=id;
+ hideFinalPortrait();noteFree(e); const N=e.res;G.entry=e;selectPortraitStyle(e);block.rotation.set(0,0,0);blobs.rotation.set(0,0,0);G.cutMode=pickCutMode();G.burst=0;laserOff();G.N=N;G.rush=false;const px=downsample(e.portrait,N);G.pc=px;portraitMap.image=e.portrait;portraitMap.needsUpdate=true;const id=px.getContext('2d',{willReadFrequently:true}).getImageData(0,0,N,N).data;G.px=id;
  const W1=N+1,sat=new Float64Array(W1*W1*3);
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const p=(y*N+x)*4,a=((y+1)*W1+x+1)*3,l=((y+1)*W1+x)*3,u=(y*W1+x+1)*3,ul=(y*W1+x)*3;for(let c=0;c<3;c++)sat[a+c]=id[p+c]+sat[l+c]+sat[u+c]-sat[ul+c]}
  G.sat=sat;const initial=startingGrid(N,e.idle);G.lines=initial.lines;G.li=0;G.done=0;G.total=G.lines.length;G.xs=initial.axis.slice();G.ys=initial.axis.slice();
@@ -623,10 +654,10 @@ function voiceName(user){if(!settings.voice.names)return '';const id=String(user
  n=n.replace(/([a-z])([A-Z])/g,'$1 $2');let words=n.split(' ').filter(Boolean);
  if(words.length===1&&/^[a-z]+$/i.test(words[0])){const w=words[0].toLowerCase(), first=Object.keys(BG_NAMES).filter(k=>w.startsWith(k)&&w.length>k.length+2&&BG_NAMES[w.slice(k.length)]).sort((a,b)=>b.length-a.length)[0];if(first)words=[first,w.slice(first.length)]}
  words=words.slice(0,2);return (settings.voice.transliterate?words.map(translitVoiceWord):words).join(' ')}
-function voiceText(kind,user,key){const n=voiceName(user),a=n?', '+n:'', gift={rose:'розата',fingerheart:'сърцето',donut:'поничката',handheart:'сърцето'}[key]||'подаръка';
+function voiceText(kind,user,key){if(kind==='intro'){const r=settings.res[effMode()],ways=[];if(r.likes)ways.push(Math.max(1,Number(settings.likeThreshold)||30)+' харесвания');if(r.share)ways.push('споделяне');return 'Добре дошли в Пиксел Кът! '+(ways.length?'С '+ways.join(' или ')+' можеш да видиш своя портрет.':'Показваме 3D портрети с различни стилове.');}const n=voiceName(user),a=n?', '+n:'', gift={rose:'розата',fingerheart:'сърцето',donut:'поничката',handheart:'сърцето'}[key]||'подаръка';
  switch(kind){case 'join':return 'Здравей'+a+'! Радвам се, че си тук!';case 'likes':return 'Благодаря'+a+'! Портретът ти е на опашката.';case 'share':return 'Благодаря'+a+', че сподели! Портретът ти е на опашката.';case 'gift':return 'Благодаря'+a+' за '+gift+'!';case 'finish':return (n?n+', ':'')+'портретът ти е готов!';default:return ''}}
-const voicePriority={join:0,likes:1,share:2,finish:2,gift:3};
-const voiceCooldown={join:180000,likes:60000,share:60000,finish:60000,gift:8000};
+const voicePriority={intro:-1,join:0,likes:1,share:2,finish:2,gift:3};
+const voiceCooldown={intro:45000,join:180000,likes:60000,share:60000,finish:60000,gift:8000};
 function voiceOffer(kind,user,key){if(!settings.voice.enabled||!settings.voice[kind]||settings.audio.mute||!VO.synth||typeof SpeechSynthesisUtterance==='undefined')return false;
  const now=Date.now(),id=String(user.uniqueId||user.nickname||'');if(!id)return false;
  const code=kind+'|'+id;if(VO.recent.has(code)&&now-VO.recent.get(code)<voiceCooldown[kind])return false;
@@ -766,9 +797,16 @@ function renderGuide(){const it=guideItems(),free=it.filter(([k])=>k==='like'||k
 function renderNext(){const n=queue.slice(0,3);$('queuePanel').hidden=!settings.effects.queue;txt('queueLabel',queue.length?'Опашка: '+queue.length:'Няма чакащи');
  $('queueNames').innerHTML=n.map((e,i)=>'<div class="qitem" title="'+esc(e.uniqueId)+'"><span class="qnum">'+(i+1)+'</span>'+(e.thumb?'<img src="'+esc(e.thumb)+'" alt="">':'<div class="ph"></div>')+'<span class="qname">'+esc(e.nickname||e.uniqueId)+'</span></div>').join('')+(queue.length>3?'<span class="more">+'+(queue.length-3)+'</span>':'');
 }
-function renderGallery(){$('gal').innerHTML=gallery.slice(0,5).map(it=>`<img src="${it.img}" alt="">`).join('')}
+function renderGallery(){$('gal').innerHTML=settings.show.gallery!==false?gallery.slice(0,5).filter(it=>/^data:image\/png;base64,/.test(it.img||'')).map(it=>`<img src="${esc(it.img)}" alt="Завършен портрет" title="${esc(it.name||'Портрет')}">`).join(''):''}
 function refreshIcons(){renderGuide();hudViewer();if($('admin').classList.contains('open'))buildAdmin()}
 function hudStats(){const pct=G.phase==='fin'?100:G.total?Math.round(100*G.done/G.total):0;txt('cutStatus',G.entry?(FX_LABEL[G.cutMode]||'НОЖ')+' · '+pct+'%':'');$('cutProgressFill').style.width=pct+'%'}
+let etaClock=0,lastIntro=0;
+function updateShowHUD(dt){etaClock+=dt;if(etaClock<.45)return;etaClock=0;let label='';
+ if(settings.show.eta!==false&&queue.length){if(!G.entry||G.entry.idle||G.phase==='wait'||G.phase==='away')label='Следващ: започва скоро';
+ else{let remain=G.phase==='fin'?Math.max(0,Number(settings.hold)+2.25-G.tFin):Math.max(0,secFor(G.N)/Math.max(.25,Number(settings.speed)||12)-G.tCut)+Number(settings.hold)+2.25;label='Следващ: ~'+Math.max(1,Math.ceil(remain))+' сек';}}
+ txt('nextETA',label);if(!G.entry||G.entry.idle){const threshold=Math.max(1,Number(settings.likeThreshold)||30);if(!queue.length&&settings.res[effMode()].likes)txt('nextETA',threshold+' лайка = портрет');}
+ const now=Date.now();if(settings.voice.intro&&now-lastIntro>=45000){if(!VO.active&&VO.queue.length===0){lastIntro=now;voiceOffer('intro',{uniqueId:'pixel_show_info'});}}
+}
 let lastHud='';
 function hudViewer(){const e=G.entry,real=e&&!e.idle&&G.phase!=='wait';$('stage').classList.toggle('idle',!real);
  hudStats();if(!real){return}
@@ -781,14 +819,14 @@ function hideFinalPortrait(){const im=$('finalPortrait');im.classList.remove('sh
 function showFinalPortrait(e){if(!e||e.idle)return;const im=$('finalPortrait');if(im.dataset.entry===String(e.id))return;im.dataset.entry=String(e.id);const id=im.dataset.entry;
  im.onload=()=>{if(im.dataset.entry===id&&G.entry===e&&G.phase==='fin')im.classList.add('show')};
  im.onerror=()=>{if(im.dataset.entry===id)im.classList.remove('show')};
- try{if(e.realPic&&e.portrait)im.src=e.portrait.toDataURL('image/png');else if(e.pic)im.src=e.pic;else return}catch(err){if(e.pic)im.src=e.pic}}
+ try{if(e.portrait)im.src=e.portrait.toDataURL('image/png');else if(e.pic)im.src=e.pic;else return}catch(err){if(e.pic)im.src=e.pic}}
 function startFinish(){laserOff();G.burst=0;G.phase='fin';G.tFin=0;G.finWave=0;G.fxSparked=false;const e=G.entry;if(!e.idle)rig.push=Math.max(rig.push,.6);
  if(!e.idle){const t=mkc(96,96);t.x.imageSmoothingEnabled=true;t.x.imageSmoothingQuality='high';t.x.drawImage(e.realPic?e.portrait:G.pc,0,0,t.c.width,t.c.height);
   gallery.unshift({name:e.uniqueId,res:G.N,img:t.c.toDataURL('image/png')});gallery=gallery.slice(0,12);try{localStorage.setItem(LGK,JSON.stringify(gallery))}catch(err){}renderGallery();G.finished++}
  hudViewer()}
-function endEntry(){laserOff();G.burst=0;hideFinalPortrait();G.entry=null;G.phase='wait';G.N=0;G.rush=false;G.yield=false;G.waitT=0;block.count=0;block.visible=false;blobs.visible=false;blobs.count=0;block.position.set(0,0,0);blobs.position.set(0,0,0);lastHud='';hudViewer()}
+function endEntry(){laserOff();G.burst=0;hideFinalPortrait();G.entry=null;G.phase='wait';G.N=0;block.rotation.set(0,0,0);blobs.rotation.set(0,0,0);G.rush=false;G.yield=false;G.waitT=0;block.count=0;block.visible=false;blobs.visible=false;blobs.count=0;block.position.set(0,0,0);blobs.position.set(0,0,0);lastHud='';hudViewer()}
 function startAway(){laserOff();G.burst=0;hideFinalPortrait();G.phase='away';G.tAway=0;G.stroke=null;G.lastAway=G.clock}
-function skip(){laserOff();if(G.phase==='wait'||!G.N)return;G.stroke=null;G.li=G.lines.length;G.phase='cut';const l=G.lines;for(let i=G.done;i<l.length;i++)applyLine(l[i]);recolor();G.dirty=true;G.full=true;G.li=l.length;G.settle=1}
+function skip(){laserOff();if(G.phase==='wait'||!G.N)return;block.rotation.set(0,0,0);block.position.set(0,0,0);hideFinalPortrait();G.stroke=null;G.li=G.lines.length;G.phase='cut';const l=G.lines;for(let i=G.done;i<l.length;i++)applyLine(l[i]);recolor();G.dirty=true;G.full=true;G.li=l.length;G.settle=1}
 
 /* ===================== springs + matrices (dirty ranges) ===================== */
 function springs(dt){const K=250,Cd=2*.3*Math.sqrt(K),Ky=170,Cy=8,Kr=190,Cr=2*.25*Math.sqrt(Kr);let en=0;const n=Math.min(8,Math.ceil(dt/.0083)),hh=dt/n,sc=G.gapScale;
@@ -833,12 +871,12 @@ function update(dt){G.t+=dt;G.clock+=dt;const ds=G.rush?dt*8:dt;
    if(t>=.50&&!G.fxSparked&&settings.effects.burst){G.fxSparked=true;for(let i=0;i<28;i++){const ang=i/28*6.283;spawnSpark(Math.cos(ang)*2.5,.9,Math.sin(ang)*2.5)}}
    G.gapScale=t<.55?lerp(1,1.62,ease(t/.55)):lerp(1.62,.24,ease((t-.55)/.85));
    if(settings.effects.wave===false){const target=Math.min(G.rYV.length,Math.floor(t/.85*G.rYV.length));while(G.finWave<target){const j=G.finWave++;G.rYV[j]+=.27;G.rRotV[j]+=.14}}
-   if(t>=1.55){showFinalPortrait(G.entry);if(!G.entry.voiceDone){G.entry.voiceDone=true;voiceOffer('finish',G.entry)}}}
-  if(G.tFin>=settings.hold+(G.entry.idle?0:1.55)){G.lastFin=G.tFin;endEntry()}}
+   if(t>=1.55&&settings.show.frame!==false){const tilt=smooth((t-1.55)/.70),angle=tilt*.46;block.rotation.x=angle;block.position.y=tilt*.12+Math.sin(angle)*S*.5;blobs.visible=false;G.shadowDirty=true}if(t>=(settings.show.frame!==false?2.25:1.55)){showFinalPortrait(G.entry);if(!G.entry.voiceDone){G.entry.voiceDone=true;voiceOffer('finish',G.entry)}}}
+  if(G.tFin>=settings.hold+(G.entry.idle?0:(settings.show.frame!==false?2.25:1.55))){G.lastFin=G.tFin;endEntry()}}
  const en=G.phase==='wait'||G.phase==='away'?0:springs(Math.min(ds,.065));if(G.dirty||en>.0015||G.full){writeMatrices();G.dirty=en>.0015}
  if(G.land>0){if(G.phase!=='fin'||G.tFin<1.5)tickSound(((G.stroke&&G.stroke.pan)||0),clamp(G.land/4,.3,1));G.land=0}
  const sw=G.phase==='fin'&&G.entry&&!G.entry.idle?G.tFin-.12:-1;sweepL.intensity=sw>0&&sw<1.38?Math.sin(sw/1.38*Math.PI)*10:0;if(sw>0&&sw<1.38)sweepL.position.set(lerp(-3.8,3.8,sw/1.38),3.2,.6);
- applyPose(KN.chef);applyPose(KN.santoku);updateCrumbs(dt);updateCam(dt)}
+ applyPose(KN.chef);applyPose(KN.santoku);updateCrumbs(dt);updateCam(dt);updateShowHUD(dt)}
 let lastShadow=-Infinity;function draw(){const now=performance.now();if(G.shadowDirty&&(block.count<12000||now-lastShadow>=33)){R.shadowMap.needsUpdate=true;G.shadowDirty=false;lastShadow=now}R.render(scene,cam)}
 let last=performance.now();const FR={n:0,cpu:0};
 function frame(now){requestAnimationFrame(frame);if(window.__freeze||document.hidden){last=now;return}
@@ -847,7 +885,7 @@ function frame(now){requestAnimationFrame(frame);if(window.__freeze||document.hi
 /* ===================== admin ===================== */
 const getP=(o,p)=>p.split('.').reduce((a,k)=>a&&a[k],o);
 function setP(o,p,v){const ks=p.split('.');const l=ks.pop();ks.reduce((a,k)=>a[k],o)[l]=v}
-function applyLive(){auVol();voiceApply();applyCubeDesign();key.castShadow=true;applyLight();renderGuide();renderNext();if(G.sat&&G.phase!=='wait'){recolor();G.full=true}}
+function applyLive(){auVol();voiceApply();applyCubeDesign();key.castShadow=true;applyLight();renderGuide();renderNext();renderGallery();if(G.sat&&G.phase!=='wait'){recolor();G.full=true}}
 const inp=(p,t='n',a='')=>`<input data-p="${p}" data-t="${t}" type="${t==='n'?'number':t==='b'?'checkbox':t==='r'?'range':t==='d'?'datetime-local':t==='pw'?'password':'text'}" ${t==='b'?(getP(settings,p)?'checked':''):`value="${t==='d'?new Date(getP(settings,p)-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16):esc(getP(settings,p)??'')}"`} ${a}>`;
 const rw=(l,i)=>`<label class="r"><span>${l}</span>${i}</label>`;
 const SAMPLES=[
@@ -868,6 +906,7 @@ ${rw('Начало на промото',inp('promoStart','d'))}${rw('Дни на
 <details><summary>Резолюции и правила</summary>${rw('Харесвания за един запис',inp('likeThreshold','n','min=1'))}<h4>ПРОМО</h4>${resRows('promo')}<h4>СТАНДАРТЕН</h4>${resRows('standard')}</details>
 <details><summary>Рязане</summary>${rw('Множител на скоростта (12 = бързо)',inp('speed','n','min=.25 max=60 step=.25'))}${rw('Задържане на портрета (сек)',inp('hold','n','min=1 max=30'))}<h4>МАКС. СЕКУНДИ ПО РЕЗОЛЮЦИЯ</h4>${[16,32,64,80,96,112,128,144,160,176,192,224,256].map(r=>rw(r+' × '+r,`<input type="number" min="3" data-p="maxSec.${r}" data-t="n" value="${secFor(r)}">`)).join('')}</details>
 <details><summary>Дизайн на кубчетата</summary>${rw('Гравирани кубчета',inp('cubes.enabled','b'))}${rw('Вид надпис','<select data-p="cubes.style" data-t="s">'+[['engraved','Текст'],['heart','Сърце']].map(([v,l])=>'<option value="'+v+'" '+(settings.cubes.style===v?'selected':'')+'>'+l+'</option>').join('')+'</select>')}${rw('Надпис на кубчетата',inp('cubes.text','s','maxlength=10'))}${rw('Сила на гравировката',inp('cubes.strength','r','min=0 max=1 step=.05'))}${rw('Цветове без участник','<select data-p="cubes.idlePalette" data-t="s">'+[['auto','Естествени цветове (редуване)'],['0','Кремав мрамор'],['1','Карамел'],['2','Син камък'],['3','Зелен мрамор'],['4','Сив оникс']].map(([v,l])=>'<option value="'+v+'" '+(settings.cubes.idlePalette===v?'selected':'')+'>'+l+'</option>').join('')+'</select>')}<div class="st">Надписът се вижда най-добре отстрани и върху по-големите кубчета. При фин портрет постепенно избледнява, за да запази детайлите.</div></details>
+<details open><summary>3D Portrait Show</summary>${rw('Стил на портретите','<select data-p="show.style" data-t="s">'+[['auto','Автоматично редуване'],...PORTRAIT_STYLES.map((v,i)=>[String(i),v.name])].map(([v,l])=>'<option value="'+v+'" '+(settings.show.style===v?'selected':'')+'>'+l+'</option>').join('')+'</select>')}${rw('Галерия с 5 портрета',inp('show.gallery','b'))}${rw('Оставащо време за следващия',inp('show.eta','b'))}${rw('Финална картина в рамка',inp('show.frame','b'))}${rw('Кратък гласов анонс',inp('voice.intro','b'))}<div class="st">Стиловете се редуват еднакво за всички участници. Новите ефекти не са обвързани с подаръци.</div></details>
 <details open><summary>Ефекти и опашка</summary>${rw('Вид рязане','<select data-p="effects.mode" data-t="s">'+[['auto','Автоматично редуване'],['chef','Класически нож'],['santoku','Сантоку'],['laser','Лазер']].map(([v,l])=>'<option value="'+v+'" '+(settings.effects.mode===v?'selected':'')+'>'+l+'</option>').join('')+'</select>')}${rw('Разпръскване и събиране на кубчетата',inp('effects.burst','b'))}${rw('Финална вълна през кубчетата',inp('effects.wave','b'))}${rw('Автоматично приближаване на камерата',inp('effects.cinema','b'))}${rw('Разстояние между кубчетата',inp('effects.gap','r','min=.75 max=1.7 step=.05'))}${rw('Показвай опашката',inp('effects.queue','b'))}<div class="st">Новият вид рязане се прилага от следващия портрет. Редът и правилата на участие остават същите.</div></details>
 <details><summary>Звук</summary>${rw('Главна сила',inp('audio.master','r','min=0 max=1 step=.01'))}${rw('Сила при рязане',inp('audio.cut','r','min=0 max=1.5 step=.01'))}${rw('Заглушаване',inp('audio.mute','b'))}<div class="st">Автоматичен опит за включване на звук. Ако браузърът блокира звука, кликни върху играта или натисни клавиш.</div></details>
 <details open><summary>Автоматичен глас (BG)</summary>${rw('Включен глас',inp('voice.enabled','b'))}${rw('Поздрав при влизане',inp('voice.join','b'))}${rw('При харесвания',inp('voice.likes','b'))}${rw('При споделяне',inp('voice.share','b'))}${rw('При подарък',inp('voice.gift','b'))}${rw('При готов портрет',inp('voice.finish','b'))}${rw('Произнасяй имената',inp('voice.names','b'))}${rw('Глас','<select id="voiceChoice" data-p="voice.voiceURI" data-t="s" style="max-width:60%">'+voiceOptions()+'</select>')}
