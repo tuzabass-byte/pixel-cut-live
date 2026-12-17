@@ -31,8 +31,8 @@ b,strong{font-weight:700}
 #guide .it{display:flex;align-items:center;gap:6px}
 #guide svg,#guide img{width:40px;height:40px;flex:none;object-fit:contain}
 #guide .eq{color:#cfd6e2;font-weight:500}
-#finalPortrait{position:absolute;left:160px;top:570px;width:760px;height:760px;object-fit:contain;background:#15181ce8;border:6px solid #e9d9bd;border-radius:20px;box-shadow:0 12px 50px #0009;opacity:0;visibility:hidden;transition:opacity .22s ease,visibility .22s;pointer-events:none;z-index:5}
-#finalPortrait.show{opacity:1;visibility:visible}
+#finalPortrait{position:absolute;left:160px;top:570px;width:760px;height:760px;object-fit:contain;background:#15181ce8;border:6px solid #e9d9bd;border-radius:20px;box-shadow:0 12px 50px #0009;opacity:0;visibility:hidden;transform:scale(.97);transition:opacity .32s ease,transform .38s cubic-bezier(.2,.8,.2,1),visibility .32s;pointer-events:none;z-index:5}
+#finalPortrait.show{opacity:1;visibility:visible;transform:scale(1)}
 #gal img{image-rendering:auto}
 #guide{gap:10px;font-size:26px;padding:0 10px}
 #guide svg,#guide img{width:34px;height:34px}
@@ -173,14 +173,14 @@ function defaults(){return{
  gifts:GIFTS0(),learned:{},giftMapVersion:1,
  res:{promo:{likes:96,share:128,rose:160,fingerheart:192,donut:224,handheart:256},standard:{likes:80,share:0,rose:112,fingerheart:144,donut:176,handheart:224}},
  likeThreshold:30,
- speed:4,maxSec:{16:28,32:36,64:44,80:48,96:52,112:56,128:60,144:64,160:68,176:72,192:76,224:82,256:88},hold:5,portraitUpgrade:1,studioStyle:1,detailUpgrade:1,
+ speed:12,fastHDVersion:1,maxSec:{16:28,32:36,64:44,80:48,96:52,112:56,128:60,144:64,160:68,176:72,192:76,224:82,256:88},hold:5,portraitUpgrade:1,studioStyle:1,detailUpgrade:1,
  audio:{master:.7,cut:.7,mute:false},
  light:{exposure:.91,key:.87,warmth:.36,env:.78,sat:1},
  queue:{max:200,perViewer:0,giftCap:10},
  tiktok:{ws:'ws://localhost:21213',proxy:''},password:''}}
 function deepMerge(a,b){if(Array.isArray(b))return b;if(b&&typeof b==='object'){const o=Object.assign({},a);for(const k in b)o[k]=(a&&k in a)?deepMerge(a[k],b[k]):b[k];return o}return b===undefined?a:b}
 let settings=defaults();
-try{const s=localStorage.getItem(LSK);if(s){const old=JSON.parse(s);settings=deepMerge(defaults(),old);if(old.detailUpgrade!==1){settings.res=defaults().res;settings.detailUpgrade=1}if(old.giftMapVersion!==1){const fix=GIFTS0();settings.gifts=settings.gifts.map(g=>['donut','handheart'].includes(g.key)?Object.assign({},g,fix.find(x=>x.key===g.key)):g);for(const g of fix){if(!settings.gifts.some(x=>x.key===g.key))settings.gifts.push(g)}for(const id of ['5660','5879','7934'])delete settings.learned[id];settings.giftMapVersion=1}if(old.studioStyle!==1)settings.light=defaults().light;if(old.portraitUpgrade!==1){const fresh=defaults();settings.res=fresh.res;settings.speed=fresh.speed;settings.maxSec=fresh.maxSec;settings.hold=fresh.hold;settings.portraitUpgrade=1}}else{const o=localStorage.getItem('pcl_settings_v1');if(o){const j=JSON.parse(o);['mode','manualOverride','promoStart','promoDays','audio'].forEach(k=>{if(j[k]!==undefined)settings[k]=j[k]})}}}catch(e){}
+try{const s=localStorage.getItem(LSK);if(s){const old=JSON.parse(s);settings=deepMerge(defaults(),old);if(old.fastHDVersion!==1){settings.speed=defaults().speed;settings.fastHDVersion=1}if(old.detailUpgrade!==1){settings.res=defaults().res;settings.detailUpgrade=1}if(old.giftMapVersion!==1){const fix=GIFTS0();settings.gifts=settings.gifts.map(g=>['donut','handheart'].includes(g.key)?Object.assign({},g,fix.find(x=>x.key===g.key)):g);for(const g of fix){if(!settings.gifts.some(x=>x.key===g.key))settings.gifts.push(g)}for(const id of ['5660','5879','7934'])delete settings.learned[id];settings.giftMapVersion=1}if(old.studioStyle!==1)settings.light=defaults().light;if(old.portraitUpgrade!==1){const fresh=defaults();settings.res=fresh.res;settings.speed=fresh.speed;settings.maxSec=fresh.maxSec;settings.hold=fresh.hold;settings.portraitUpgrade=1}}else{const o=localStorage.getItem('pcl_settings_v1');if(o){const j=JSON.parse(o);['mode','manualOverride','promoStart','promoDays','audio'].forEach(k=>{if(j[k]!==undefined)settings[k]=j[k]})}}}catch(e){}
 function save(){try{localStorage.setItem(LSK,JSON.stringify(settings))}catch(e){}}
 if(Q.get('mode')==='promo'||Q.get('mode')==='standard'){settings.mode=Q.get('mode');settings.manualOverride=true}
 if(settings.tiktok&&/^ws:\/\/localhost:21213\/?$/.test(settings.tiktok.ws))settings.tiktok.ws='ws://localhost:21213';
@@ -190,13 +190,13 @@ function secFor(res){const v=settings.maxSec[res];if(v>0)return v;return Math.ro
 
 /* ===================== renderer ===================== */
 const cv=$('gl');
-const R=new THREE.WebGLRenderer({canvas:cv,antialias:Q.get('aa')!=='0',powerPreference:'high-performance',preserveDrawingBuffer:true});
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:Q.get('aa')!=='0',powerPreference:'high-performance',preserveDrawingBuffer:false});
 R.outputColorSpace=THREE.SRGBColorSpace;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=settings.light.exposure;
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
 const BG=0x2a2d34;
 const scene=new THREE.Scene();scene.background=new THREE.Color(BG);scene.fog=new THREE.Fog(BG,30,62);
 const cam=new THREE.PerspectiveCamera(35,9/16,1,200);
-const ANISO=Math.min(8,R.capabilities.getMaxAnisotropy());
+const ANISO=Math.min(16,R.capabilities.getMaxAnisotropy());
 function ctex(c,srgb,rep){const t=new THREE.CanvasTexture(c);if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=ANISO;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping}return t}
 
 /* studio environment: dim room with a few soft boxes (keeps highlights unclipped) */
@@ -262,7 +262,7 @@ function rbox(n,r){const g=new THREE.BoxGeometry(1,1,1,n,n,n),p=g.attributes.pos
 const geoRound=rbox(3,.045),geoBox=new THREE.BoxGeometry(1,1,1);
 const photoRect=new THREE.InstancedBufferAttribute(new Float32Array(CAP*4),4);photoRect.setUsage(THREE.DynamicDrawUsage);geoRound.setAttribute('aPhotoRect',photoRect);geoBox.setAttribute('aPhotoRect',photoRect);
 const photoSeed=mkc(2,2);photoSeed.x.fillStyle='#fff';photoSeed.x.fillRect(0,0,2,2);
-const portraitMap=ctex(photoSeed.c,true);portraitMap.generateMipmaps=false;portraitMap.minFilter=THREE.LinearFilter;portraitMap.magFilter=THREE.LinearFilter;
+const portraitMap=ctex(photoSeed.c,true);portraitMap.generateMipmaps=true;portraitMap.minFilter=THREE.LinearMipmapLinearFilter;portraitMap.magFilter=THREE.LinearFilter;
 const bmat=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.43,metalness:0,clearcoat:.14,clearcoatRoughness:.52,envMapIntensity:.35});bmat.userData.e0=.35;envMats.push(bmat);
 bmat.onBeforeCompile=sh=>{
  sh.uniforms.uPortraitMap={value:portraitMap};
@@ -285,11 +285,11 @@ bmat.onBeforeCompile=sh=>{
  `).replace('#include <color_fragment>',`#include <color_fragment>
  vec3 picture=texture2D(uPortraitMap,vPhotoUV).rgb;
  float topMix=clamp(vCubeTop,0.,1.);
- vec3 surface=mix(diffuseColor.rgb*.76,mix(diffuseColor.rgb,picture,.88),topMix);
+ vec3 surface=mix(diffuseColor.rgb*.76,mix(diffuseColor.rgb,picture,.80),topMix);
  vec2 localXZ=abs(vCubeLocal.xz);
  float edgeD=.5-max(localXZ.x,localXZ.y);
  float bevel=smoothstep(.0,.065,edgeD);
- float softEdge=mix(.82,1.,bevel);
+ float softEdge=mix(.90,1.,bevel);
  float grain=fract(sin(dot(floor(vCubeLocal*80.),vec3(12.9898,78.233,37.719)))*43758.5453);
  float layer=sin((vCubeLocal.y+.5)*48.)*.012;
  diffuseColor.rgb=surface*mix(1.+layer,softEdge,topMix)*(.985+grain*.03);
@@ -363,12 +363,16 @@ function updateCam(dt){const t=G.t,az=-.10+Math.sin(t*.11)*.012,el=CAMV.el+Math.
  cam.position.set(rig.D*Math.sin(az)*Math.cos(el)+(Math.random()-.5)*sk,.1+rig.D*Math.sin(el)+(Math.random()-.5)*sk,.42+rig.D*Math.cos(az)*Math.cos(el));cam.lookAt(0,.1,.42)}
 
 /* ---------- viewport / adaptive resolution ---------- */
-let PR=Math.min(window.devicePixelRatio||1,+Q.get('pr')||1.5),PRMAX=PR,ft=16,adaptN=0,VW=1,VH=1,shMap=2048;
+let PR=1,PRMAX=1,PRMIN=.85,ft=16,adaptN=0,VW=1,VH=1,shMap=2048;
+ function qualityBounds(w){const override=Number(Q.get('pr'));if(Q.has('pr')&&override>0){PRMAX=clamp(override,.5,3);PRMIN=Math.min(.85,PRMAX);return}
+  PRMAX=Math.max(.85,Math.min(3,1440/w,Math.max(window.devicePixelRatio||1,1.25,1080/w)));
+  PRMIN=Math.min(PRMAX,Math.max(.75,720/w));}
+ function fitQuality(){const w=Math.max(1,$('liveFrame').clientWidth);qualityBounds(w);PR=PRMAX;}
 function resize(){const frame=$('liveFrame');VW=Math.max(1,frame.clientWidth);VH=Math.max(1,frame.clientHeight);R.setPixelRatio(PR);R.setSize(VW,VH,false);cam.fov=36;cam.aspect=VW/VH;cam.setViewOffset(VW,VH,0,-VH*CAMV.offY,VW,VH);cam.updateProjectionMatrix();
  const s=Math.min(VW/1080,VH/1920);$('stage').style.transform=`translate(${(VW-1080*s)/2}px,${(VH-1920*s)/2}px) scale(${s})`;G.shadowDirty=true}
 function adapt(ms){if(Q.get('adapt')==='0')return;ft=ft*.9+ms*.1;if(++adaptN<40)return;adaptN=0;
- if(ft>24&&PR>.75){PR=Math.max(.75,PR*.85);resize()}else if(ft>24&&shMap>1024){shMap=1024;key.shadow.mapSize.set(1024,1024);key.shadow.map&&key.shadow.map.dispose();key.shadow.map=null}
- else if(ft<13&&PR<PRMAX){PR=Math.min(PRMAX,PR*1.1);resize()}}
+ if(ft>27&&PR>PRMIN+.025){PR=Math.max(PRMIN,PR*.87);resize()}else if(ft>27&&shMap>1024){shMap=1024;key.shadow.mapSize.set(1024,1024);key.shadow.map&&key.shadow.map.dispose();key.shadow.map=null}
+ else if(ft<17&&PR<PRMAX){PR=Math.min(PRMAX,PR*1.1);resize()}}
 
 /* ---------- state ---------- */
 const G={phase:'wait',entry:null,N:0,xs:[0,1],ys:[0,1],cOff:[0],cVel:[0],cY:[0],cYV:[0],cRot:[0],cRotV:[0],rOff:[0],rVel:[0],rY:[0],rYV:[0],rRot:[0],rRotV:[0],gC:[0],gR:[0],gapScale:1,lines:[],li:0,tCut:0,stroke:null,dirty:false,full:true,dropY:0,dropV:0,settle:0,tFin:0,tAway:0,done:0,total:0,sat:null,px:null,pc:null,t:0,clock:0,rush:false,yield:false,land:0,waitT:0,idleN:0,hg:new Float32Array(CAP),shadowDirty:true,w:null,finished:0,lastFin:0};
@@ -380,12 +384,12 @@ function downsample(src,N){let c=src,w=src.width;while(w/2>=N*1.5){const t=mkc(w
 /* ===================== cutting engine ===================== */
 function bisect(N){let ints=[[0,N]],lv=[];while(ints.length){const c=[],nx=[];for(const[a,b]of ints)if(b-a>=2){const m=(a+b)>>1;c.push(m);nx.push([a,m],[m,b])}if(c.length)lv.push(c);ints=nx.filter(([a,b])=>b-a>=2)}return lv}
 function buildLines(N){const out=[],lv=bisect(N);lv.forEach((c,i)=>{c.forEach(p=>out.push({dir:'v',pos:p,level:i}));(i%2?c.slice().reverse():c).forEach(p=>out.push({dir:'h',pos:p,level:i}))});return out}
-const gapFor=(parent,level)=>Math.max(.0018,parent*.078*Math.pow(.86,level));
+const gapFor=(parent,level)=>Math.max(.00085,parent*.062*Math.pow(.84,level));
 function startingGrid(N,isIdle){const all=buildLines(N),seedDepth=Math.min(Math.max(0,Math.floor(Math.log2(N))-1),isIdle?3:5),seed=all.filter(l=>l.level<seedDepth&&l.dir==='v').map(l=>l.pos);const axis=[0,...seed.sort((a,b)=>a-b),N];return{axis,lines:all.filter(l=>l.level>=seedDepth)}}
 function seedMotion(axis){const n=axis.length-1,zero=()=>Array(n).fill(0),gp=zero();for(let i=1;i<n;i++)gp[i]=.003;const total=gp.reduce((a,b)=>a+b,0);let run=0;const off=gp.map(g=>{run+=g;return run-total/2});return{zero,gp,off}}
 
 function startEntry(e){
- hideFinalPortrait(); const N=e.res;G.entry=e;G.N=N;G.rush=false;const px=downsample(e.portrait,N);G.pc=px;portraitMap.image=px;portraitMap.needsUpdate=true;const id=px.getContext('2d',{willReadFrequently:true}).getImageData(0,0,N,N).data;G.px=id;
+ hideFinalPortrait(); const N=e.res;G.entry=e;G.N=N;G.rush=false;const px=downsample(e.portrait,N);G.pc=px;portraitMap.image=e.portrait;portraitMap.needsUpdate=true;const id=px.getContext('2d',{willReadFrequently:true}).getImageData(0,0,N,N).data;G.px=id;
  const W1=N+1,sat=new Float64Array(W1*W1*3);
  for(let y=0;y<N;y++)for(let x=0;x<N;x++){const p=(y*N+x)*4,a=((y+1)*W1+x+1)*3,l=((y+1)*W1+x)*3,u=(y*W1+x+1)*3,ul=(y*W1+x)*3;for(let c=0;c<3;c++)sat[a+c]=id[p+c]+sat[l+c]+sat[u+c]-sat[ul+c]}
  G.sat=sat;const initial=startingGrid(N,e.idle);G.lines=initial.lines;G.li=0;G.done=0;G.total=G.lines.length;G.xs=initial.axis.slice();G.ys=initial.axis.slice();
@@ -398,7 +402,7 @@ function recolor(){const xs=G.xs,ys=G.ys,N=G.N,nc=xs.length-1,nr=ys.length-1,W1=
   let r=(sat[a]-sat[b]-sat[c]+sat[d])/ar,g=(sat[a+1]-sat[b+1]-sat[c+1]+sat[d+1])/ar,bl=(sat[a+2]-sat[b+2]-sat[c+2]+sat[d+2])/ar;
   const l=.299*r+.587*g+.114*bl;const SK=SATK();r=l+(r-l)*SK;g=l+(g-l)*SK;bl=l+(bl-l)*SK;
   arr[o]=LIN[clamp(r+.5|0,0,255)];arr[o+1]=LIN[clamp(g+.5|0,0,255)];arr[o+2]=LIN[clamp(bl+.5|0,0,255)];hg[idx]=depth*(.98+.03*l/255);const q=idx*4;uv[q]=x0/N;uv[q+1]=y0/N;uv[q+2]=x1/N;uv[q+3]=y1/N}
- block.instanceColor.needsUpdate=true;photoRect.needsUpdate=true;block.count=nc*nr;blobs.count=nc*nr}
+ block.instanceColor.needsUpdate=true;photoRect.needsUpdate=true;block.count=nc*nr;blobs.count=nc*nr;blobs.visible=nc*nr<12000}
 function applyLine(l){const dv=l.dir==='v',arr=dv?G.xs:G.ys;let i=0;while(arr[i]<l.pos)i++;
  const parent=(arr[i]-arr[i-1])*S/G.N;arr.splice(i,0,l.pos);
  const A=dv?[G.cOff,G.cVel,G.cY,G.cYV,G.cRot,G.cRotV]:[G.rOff,G.rVel,G.rY,G.rYV,G.rRot,G.rRotV];A.forEach(a=>a.splice(i,0,a[i-1]));
@@ -413,9 +417,9 @@ function spawnCut(l){const N=G.N,px=G.px,lw=lineWorld(l),n=5+Math.floor(Math.ran
  for(let i=0;i<n;i++){const t=Math.random(),q=Math.floor(t*N);let x,z,pi;
   if(l.dir==='v'){x=lw;z=t*S-S/2;pi=(q*N+Math.min(N-1,l.pos))*4}else{z=lw;x=t*S-S/2;pi=(Math.min(N-1,l.pos)*N+q)*4}
   const c=[px[pi],px[pi+1],px[pi+2]];spawnCrumb(x,.07+Math.random()*T*.60,z,c[0],c[1],c[2],.65,clamp(cell*.56,.021,.075))}}
-function newStroke(){const lines=G.lines,l0=lines[G.li],budget=secFor(G.N)/(settings.speed*(G.rush?12:1)),left=Math.max(.15,budget-G.tCut-.7),per=left*G.wt(l0)/G.w[G.li],minS=G.rush?.07:settings.speed>3?.12:.23;
- let k=Math.max(1,Math.ceil(minS/per)),run=1;while(G.li+run<lines.length&&lines[G.li+run].dir===l0.dir&&lines[G.li+run].level===l0.level)run++;k=Math.min(k,run,18);
- const dur=clamp(per*k,minS*.7,2.4),kind='chef',other='santoku';
+function newStroke(){const lines=G.lines,l0=lines[G.li],speed=clamp(Number(settings.speed)||12,.25,60),budget=secFor(G.N)/(speed*(G.rush?12:1)),left=Math.max(.12,budget-G.tCut-.25),per=left*G.wt(l0)/G.w[G.li],minS=G.rush?.075:speed>=8?.115:speed>3?.16:.23;
+ let k=Math.max(1,Math.ceil(minS/per)),run=1;while(G.li+run<lines.length&&lines[G.li+run].dir===l0.dir&&lines[G.li+run].level===l0.level)run++;k=Math.min(k,run,speed>=8?48:18);
+ const dur=clamp(per*k,minS,2.4),kind='chef',other='santoku';
  return{l:lines.slice(G.li,G.li+k),k,dur,u:0,hit:false,kind,other,p0:Object.assign({},KN[kind].pose),po:Object.assign({},KN[other].pose)}}
 function stepStroke(dt){const s=G.stroke;s.u=Math.min(1,s.u+dt/s.dur);const u=s.u,l=s.l[0],kn=KN[s.kind],tw=lineWorld(l),dv=l.dir==='v',yaw=dv?Math.PI/2:0,tx=dv?tw:0,tz=dv?0:tw;
  const RL=dv?-.26:0,Hh=PK({x:tx,z:tz,yaw,pitch:-.12,cl:T+1.45,ax:.45,roll:RL}),Aa=PK({x:tx,z:tz,yaw,pitch:-.32,cl:.8,ax:-.1,roll:RL}),Bb=PK({x:tx,z:tz,yaw,pitch:-.012,cl:-.014,ax:.62,roll:RL}),Rc=PK({x:tx,z:tz,yaw,pitch:0,cl:.08,ax:.68,roll:RL});let p;
@@ -474,12 +478,12 @@ const IMGF=['giftPictureUrl','gift_picture_url','giftImage','image','icon','pict
 function findImg(...os){for(const o of os){if(!o||typeof o!=='object')continue;for(const f of IMGF){const u=firstUrl(o[f]);if(u&&/^(https?:|data:|\/\/)/i.test(u))return u}}return''}
 
 /* ===================== portraits ===================== */
-function letterPortrait(name,s=512){const C=mkc(s,s),x=C.x,r=mulberry32(hashS(name)),h=Math.floor(r()*360);
+function letterPortrait(name,s=768){const C=mkc(s,s),x=C.x,r=mulberry32(hashS(name)),h=Math.floor(r()*360);
  const g=x.createLinearGradient(0,0,s,s);g.addColorStop(0,`hsl(${h},38%,46%)`);g.addColorStop(1,`hsl(${(h+40)%360},42%,28%)`);x.fillStyle=g;x.fillRect(0,0,s,s);
  x.fillStyle='rgba(255,255,255,.12)';x.beginPath();x.arc(s*.5,s*.42,s*.32,0,7);x.fill();
  x.fillStyle='rgba(255,255,255,.92)';x.font=`700 ${s*.52}px Inter,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText((String(name).replace(/[^A-Za-zА-Яа-я0-9]/g,'')[0]||'?').toUpperCase(),s/2,s*.54);return C.c}
 function hashS(s){let h=2166136261>>>0;s=String(s);for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
-function coverCrop(img,s=512){const C=mkc(s,s),w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,m=Math.min(w,h);C.x.imageSmoothingQuality='high';C.x.drawImage(img,(w-m)/2,(h-m)/2,m,m,0,0,s,s);return C.c}
+function coverCrop(img,s=1024){const C=mkc(s,s),w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,m=Math.min(w,h);C.x.imageSmoothingQuality='high';C.x.drawImage(img,(w-m)/2,(h-m)/2,m,m,0,0,s,s);return C.c}
 function thumbOf(c,n=96){const t=mkc(n,n);t.x.drawImage(c,0,0,n,n);return t.c.toDataURL()}
 function ensurePortrait(e){if(e.pp)return e.pp;
  e.pp=(async()=>{let c=null;
@@ -666,7 +670,7 @@ function update(dt){G.t+=dt;G.clock+=dt;const ds=G.rush?dt*8:dt;
  if(G.phase==='wait'){G.waitT+=dt;beginNext();for(const k of['chef','santoku'])KN[k].pose=lerpPose(KN[k].pose,parkFor(k),Math.min(1,dt*3))}
  else if(G.phase==='drop'){if(G.dropY===0&&G.dropV===0){G.phase='cut';G.tCut=0}}
  else if(G.phase==='cut'){G.tCut+=ds;
-  if(!G.stroke){if(G.yield&&G.li<G.lines.length)startAway();else if(G.li>=G.lines.length){G.settle+=ds;for(const k of['chef','santoku'])KN[k].pose=lerpPose(KN[k].pose,parkFor(k),Math.min(1,ds*2));if(G.settle>.9)startFinish()}else G.stroke=newStroke()}
+  if(!G.stroke){if(G.yield&&G.li<G.lines.length)startAway();else if(G.li>=G.lines.length){G.settle+=ds;for(const k of['chef','santoku'])KN[k].pose=lerpPose(KN[k].pose,parkFor(k),Math.min(1,ds*2));if(G.settle>(settings.speed>=8?.38:.9))startFinish()}else G.stroke=newStroke()}
   if(G.stroke)stepStroke(ds)}
  else if(G.phase==='away'){G.tAway+=dt;const p=eio(G.tAway/1.4);block.position.set(-p*(S+9),p*1.2,0);blobs.position.copy(block.position);G.shadowDirty=true;for(const k of['chef','santoku'])KN[k].pose=lerpPose(KN[k].pose,parkFor(k),Math.min(1,dt*4));if(G.tAway>=1.4)endEntry()}
  else if(G.phase==='fin'){G.tFin+=ds;for(const k of['chef','santoku'])KN[k].pose=lerpPose(KN[k].pose,parkFor(k),Math.min(1,ds*2.2));
@@ -675,11 +679,11 @@ function update(dt){G.t+=dt;G.clock+=dt;const ds=G.rush?dt*8:dt;
    const target=Math.min(G.rYV.length,Math.floor(t/.85*G.rYV.length));while(G.finWave<target){const j=G.finWave++;G.rYV[j]+=.27;G.rRotV[j]+=.14}
    if(t>=1.55)showFinalPortrait(G.entry)}
   if(G.tFin>=settings.hold+(G.entry.idle?0:1.55)){G.lastFin=G.tFin;endEntry()}}
- const en=G.phase==='wait'||G.phase==='away'?0:springs(ds);if(G.dirty||en>.0015||G.full){writeMatrices();G.dirty=en>.0015}
+ const en=G.phase==='wait'||G.phase==='away'?0:springs(Math.min(ds,.065));if(G.dirty||en>.0015||G.full){writeMatrices();G.dirty=en>.0015}
  if(G.land>0){if(G.phase!=='fin'||G.tFin<1.5)tickSound(((G.stroke&&G.stroke.pan)||0),clamp(G.land/4,.3,1));G.land=0}
  const sw=G.phase==='fin'&&G.entry&&!G.entry.idle?G.tFin-.12:-1;sweepL.intensity=sw>0&&sw<1.38?Math.sin(sw/1.38*Math.PI)*10:0;if(sw>0&&sw<1.38)sweepL.position.set(lerp(-3.8,3.8,sw/1.38),3.2,.6);
  applyPose(KN.chef);applyPose(KN.santoku);updateCrumbs(dt);updateCam(dt)}
-function draw(){if(G.shadowDirty){R.shadowMap.needsUpdate=true;G.shadowDirty=false}R.render(scene,cam)}
+let lastShadow=-Infinity;function draw(){const now=performance.now();if(G.shadowDirty&&(block.count<12000||now-lastShadow>=33)){R.shadowMap.needsUpdate=true;G.shadowDirty=false;lastShadow=now}R.render(scene,cam)}
 let last=performance.now();const FR={n:0,cpu:0};
 function frame(now){requestAnimationFrame(frame);if(window.__freeze||document.hidden){last=now;return}
  const dt=Math.min(.08,(now-last)/1000);last=now;FR.n++;const t0=performance.now();try{update(dt);const t1=performance.now();FR.cpu=FR.cpu*.95+(t1-t0)*.05;if(!window.__noRender)draw();adapt(dt*1000)}catch(err){console.error(err)}}
@@ -706,7 +710,7 @@ function buildAdmin(){const A=$('admin'),open=[...A.querySelectorAll('details')]
 ${rw('Начало на промото',inp('promoStart','d'))}${rw('Дни на промото',inp('promoDays','n','min=1'))}<div class="btns"><button data-act="promonow">Начало = сега</button></div><div class="st">Сега е активен: <b>${effMode()==='promo'?'ПРОМО':'СТАНДАРТЕН'}</b></div></details>
 <details><summary>Подаръци (имена, ID, снимки)</summary>${giftRows()}<div class="st">Разпознаване по ID ИЛИ по име (малки букви, без интервали и знаци). Научени ID: ${esc(JSON.stringify(settings.learned))}</div></details>
 <details><summary>Резолюции и правила</summary>${rw('Харесвания за един запис',inp('likeThreshold','n','min=1'))}<h4>ПРОМО</h4>${resRows('promo')}<h4>СТАНДАРТЕН</h4>${resRows('standard')}</details>
-<details><summary>Рязане</summary>${rw('Множител на скоростта',inp('speed','n','min=.25 max=60 step=.25'))}${rw('Задържане на портрета (сек)',inp('hold','n','min=1 max=30'))}<h4>МАКС. СЕКУНДИ ПО РЕЗОЛЮЦИЯ</h4>${[16,32,64,80,96,112,128,144,160,176,192,224,256].map(r=>rw(r+' × '+r,`<input type="number" min="3" data-p="maxSec.${r}" data-t="n" value="${secFor(r)}">`)).join('')}</details>
+<details><summary>Рязане</summary>${rw('Множител на скоростта (12 = бързо)',inp('speed','n','min=.25 max=60 step=.25'))}${rw('Задържане на портрета (сек)',inp('hold','n','min=1 max=30'))}<h4>МАКС. СЕКУНДИ ПО РЕЗОЛЮЦИЯ</h4>${[16,32,64,80,96,112,128,144,160,176,192,224,256].map(r=>rw(r+' × '+r,`<input type="number" min="3" data-p="maxSec.${r}" data-t="n" value="${secFor(r)}">`)).join('')}</details>
 <details><summary>Звук</summary>${rw('Главна сила',inp('audio.master','r','min=0 max=1 step=.01'))}${rw('Сила при рязане',inp('audio.cut','r','min=0 max=1.5 step=.01'))}${rw('Заглушаване',inp('audio.mute','b'))}<div class="st">Автоматичен опит за включване на звук. Ако браузърът блокира звука, кликни върху играта или натисни клавиш.</div></details>
 <details><summary>Осветление</summary>${rw('Експозиция',inp('light.exposure','r','min=.3 max=1.4 step=.01'))}${rw('Основна светлина',inp('light.key','r','min=.2 max=2 step=.01'))}${rw('Топлина',inp('light.warmth','r','min=0 max=1 step=.01'))}${rw('Околна среда (отражения)',inp('light.env','r','min=0 max=2 step=.01'))}${rw('Наситеност на цветовете',inp('light.sat','r','min=.5 max=1.6 step=.01'))}</details>
 <details><summary>Опашка и лимити</summary>${rw('Макс. опашка',inp('queue.max','n','min=1 max=1000'))}${rw('Макс. чакащи записи на зрител (0 = без лимит)',inp('queue.perViewer','n','min=0'))}${rw('Макс. записа от едно събитие',inp('queue.giftCap','n','min=1 max=100'))}${rw('Парола за админ',inp('password','pw'))}<div class="btns"><button data-act="clearq">Изчисти опашката</button><button data-act="resetlimits">Нулирай броячите за харесвания</button></div></details>
@@ -751,7 +755,7 @@ function toggleAdmin(f){const A=$('admin');const open=f===undefined?!A.classList
 addEventListener('keydown',e=>{if((e.key==='a'||e.key==='A')&&!/INPUT|TEXTAREA|SELECT/.test((e.target||{}).tagName||''))toggleAdmin()});
 
 /* ===================== boot ===================== */
-addEventListener('resize',resize);resize();applyLight();
+addEventListener('resize',()=>{fitQuality();resize()});fitQuality();resize();applyLight();
 renderGuide();renderNext();renderGallery();hudViewer();
 setInterval(()=>{if(!settings.manualOverride)renderGuide()},30000);
 {let hc=0,ht=0;$('hot').addEventListener('click',()=>{const n=performance.now();hc=n-ht<900?hc+1:1;ht=n;if(hc>=3){hc=0;toggleAdmin()}})}
