@@ -142,6 +142,9 @@ svg.ic{display:block}
 #band{height:540px}.idle #band{height:430px}
 #finalPortrait{border:10px solid var(--frameAccent,#e4c28e);border-radius:16px;background:#1a1715;box-shadow:0 12px 55px #000b,0 0 32px var(--frameAccent,#e4c28e);opacity:0;visibility:hidden;transform:perspective(1200px) translateY(100px) rotateX(43deg) rotateY(-12deg) scale(.80);transition:opacity .42s ease,transform .64s cubic-bezier(.15,.83,.3,1),visibility .42s;will-change:transform,opacity}
 #finalPortrait.show{opacity:1;visibility:visible;transform:perspective(1200px) translateY(0) rotateX(0) rotateY(0) scale(1)}
+
+#brand{font-size:29px;letter-spacing:.10em}#styleChoices{position:absolute;left:58px;top:524px;width:880px;font-size:27px;font-weight:650;letter-spacing:.035em;text-align:center;color:#e6d9c7;text-shadow:0 2px 6px #000;background:#171b20c2;padding:8px 10px;border:1px solid #d5b58c40;border-radius:10px;white-space:nowrap}
+.idle #styleChoices{top:416px}#styleChoices[hidden]{display:none}#band{height:590px}.idle #band{height:470px}
 </style></head><body>
 <main id="liveFrame"><canvas id="gl"></canvas>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -155,10 +158,10 @@ svg.ic{display:block}
 </defs></svg>
 <div id="stage">
 <div id="band"></div>
-<div id="r1"><div id="brand">PIXEL CUT LIVE</div><div class="sp"></div><span id="cutStatus"></span><div class="strip" id="nxt"></div><div class="sep"></div><div class="strip" id="gal"></div></div>
+<div id="r1"><div id="brand">PIXEL ART FACTORY</div><div class="sp"></div><span id="cutStatus"></span><div class="strip" id="nxt"></div><div class="sep"></div><div class="strip" id="gal"></div></div>
 <div id="card"><div id="idleT">PIXEL CUT LIVE</div><div id="ring"><img id="vav" alt=""></div><div id="vt"><div id="vname">—</div><div id="vsub"></div></div></div>
 <div id="guide"><div id="freeGuide"></div><div id="giftGuide"></div></div>
-<div id="queuePanel"><span id="queueLabel"></span><div id="queueNames"></div></div><div id="cutProgress"><div id="cutProgressFill"></div></div><div id="showCaption"><span id="styleTag"></span><span id="nextETA"></span></div>
+<div id="queuePanel"><span id="queueLabel"></span><div id="queueNames"></div></div><div id="cutProgress"><div id="cutProgressFill"></div></div><div id="showCaption"><span id="styleTag"></span><span id="nextETA"></span></div><div id="styleChoices">Стил: GOLD · ICE · FIRE · CRYSTAL · MOSAIC</div>
 <img id="finalPortrait" alt="Профилна снимка на участника">
 </div>
 </main>
@@ -201,16 +204,16 @@ function defaults(){return{
  likeThreshold:30,
  speed:12,fastHDVersion:1,maxSec:{16:28,32:36,64:44,80:48,96:52,112:56,128:60,144:64,160:68,176:72,192:76,224:82,256:88},hold:5,portraitUpgrade:1,studioStyle:1,detailUpgrade:1,
  audio:{master:.7,cut:.7,mute:false},
-  effects:{mode:'auto',burst:true,queue:true,wave:true,cinema:true,gap:1.28},
+  effects:{mode:'robot',factoryVersion:1,burst:true,queue:true,wave:true,cinema:true,gap:1.28},
   cubes:{enabled:true,text:'PIXEL',strength:.72,style:'engraved',idlePalette:'auto'},
-  show:{style:'auto',gallery:true,eta:true,frame:true},
+  show:{style:'auto',gallery:true,eta:true,frame:true,chatStyle:true},
   voice:{enabled:true,join:true,likes:true,share:true,gift:true,finish:true,intro:true,names:true,volume:.85,rate:.94,pitch:1,gap:4,voiceURI:'',transliterate:true,aliases:'',naturalVersion:1},
  light:{exposure:.91,key:.87,warmth:.36,env:.78,sat:1},
  queue:{max:200,perViewer:0,giftCap:10,freeCooldown:60,oneFree:true,splitFreeVersion:1},
  tiktok:{ws:'ws://localhost:21213',proxy:''},password:''}}
 function deepMerge(a,b){if(Array.isArray(b))return b;if(b&&typeof b==='object'){const o=Object.assign({},a);for(const k in b)o[k]=(a&&k in a)?deepMerge(a[k],b[k]):b[k];return o}return b===undefined?a:b}
 let settings=defaults();
-try{const s=localStorage.getItem(LSK);if(s){const old=JSON.parse(s);settings=deepMerge(defaults(),old);if(old.queue?.splitFreeVersion!==1){settings.queue.freeCooldown=60;settings.queue.oneFree=true;settings.queue.splitFreeVersion=1;if(settings.queue.perViewer===1)settings.queue.perViewer=0;if(!settings.res.promo.share)settings.res.promo.share=128;if(!settings.res.standard.share)settings.res.standard.share=96}if(old.voice&&old.voice.naturalVersion!==1){if(old.voice.rate===1)settings.voice.rate=.94;settings.voice.naturalVersion=1}if(old.fastHDVersion!==1){settings.speed=defaults().speed;settings.fastHDVersion=1}if(old.detailUpgrade!==1){settings.res=defaults().res;settings.detailUpgrade=1}if(old.giftMapVersion!==1){const fix=GIFTS0();settings.gifts=settings.gifts.map(g=>['donut','handheart'].includes(g.key)?Object.assign({},g,fix.find(x=>x.key===g.key)):g);for(const g of fix){if(!settings.gifts.some(x=>x.key===g.key))settings.gifts.push(g)}for(const id of ['5660','5879','7934'])delete settings.learned[id];settings.giftMapVersion=1}if(old.studioStyle!==1)settings.light=defaults().light;if(old.portraitUpgrade!==1){const fresh=defaults();settings.res=fresh.res;settings.speed=fresh.speed;settings.maxSec=fresh.maxSec;settings.hold=fresh.hold;settings.portraitUpgrade=1}}else{const o=localStorage.getItem('pcl_settings_v1');if(o){const j=JSON.parse(o);['mode','manualOverride','promoStart','promoDays','audio'].forEach(k=>{if(j[k]!==undefined)settings[k]=j[k]})}}}catch(e){}
+try{const s=localStorage.getItem(LSK);if(s){const old=JSON.parse(s);settings=deepMerge(defaults(),old);if(old.effects?.factoryVersion!==1){if(!old.effects?.mode||old.effects.mode==='auto')settings.effects.mode='robot';settings.effects.factoryVersion=1}if(old.queue?.splitFreeVersion!==1){settings.queue.freeCooldown=60;settings.queue.oneFree=true;settings.queue.splitFreeVersion=1;if(settings.queue.perViewer===1)settings.queue.perViewer=0;if(!settings.res.promo.share)settings.res.promo.share=128;if(!settings.res.standard.share)settings.res.standard.share=96}if(old.voice&&old.voice.naturalVersion!==1){if(old.voice.rate===1)settings.voice.rate=.94;settings.voice.naturalVersion=1}if(old.fastHDVersion!==1){settings.speed=defaults().speed;settings.fastHDVersion=1}if(old.detailUpgrade!==1){settings.res=defaults().res;settings.detailUpgrade=1}if(old.giftMapVersion!==1){const fix=GIFTS0();settings.gifts=settings.gifts.map(g=>['donut','handheart'].includes(g.key)?Object.assign({},g,fix.find(x=>x.key===g.key)):g);for(const g of fix){if(!settings.gifts.some(x=>x.key===g.key))settings.gifts.push(g)}for(const id of ['5660','5879','7934'])delete settings.learned[id];settings.giftMapVersion=1}if(old.studioStyle!==1)settings.light=defaults().light;if(old.portraitUpgrade!==1){const fresh=defaults();settings.res=fresh.res;settings.speed=fresh.speed;settings.maxSec=fresh.maxSec;settings.hold=fresh.hold;settings.portraitUpgrade=1}}else{const o=localStorage.getItem('pcl_settings_v1');if(o){const j=JSON.parse(o);['mode','manualOverride','promoStart','promoDays','audio'].forEach(k=>{if(j[k]!==undefined)settings[k]=j[k]})}}}catch(e){}
 function save(){try{localStorage.setItem(LSK,JSON.stringify(settings))}catch(e){}}
 if(Q.get('mode')==='promo'||Q.get('mode')==='standard'){settings.mode=Q.get('mode');settings.manualOverride=true}
 if(settings.tiktok&&/^ws:\/\/localhost:21213\/?$/.test(settings.tiktok.ws))settings.tiktok.ws='ws://localhost:21213';
@@ -316,7 +319,11 @@ const PORTRAIT_STYLES=[
  {name:'Керамична мозайка',accent:0xd9c4a8,frame:'#e5d0ad',rough:.53,metal:0,coat:.32}
 ];
 const showTint={value:new THREE.Color(PORTRAIT_STYLES[0].accent)},showKind={value:0};let showNo=0;
-function selectPortraitStyle(e){let cfg=settings.show||{},i=cfg.style==='auto'?showNo++%PORTRAIT_STYLES.length:clamp(Number(cfg.style)||0,0,PORTRAIT_STYLES.length-1)|0;e.showStyle=i;const theme=PORTRAIT_STYLES[i];showKind.value=i;showTint.value.setHex(theme.accent);bmat.roughness=theme.rough;bmat.metalness=theme.metal;bmat.clearcoat=theme.coat;
+const stylePreferences=new Map();
+const STYLE_COMMANDS={CRYSTAL:0,'КРИСТАЛ':0,'ДИАМАНТ':0,GOLD:1,'ЗЛАТО':1,'ЗЛАТЕН':1,ICE:2,'ЛЕД':2,'ЛЕДЕН':2,FIRE:3,'ОГЪН':3,'ОГНЕН':3,MOSAIC:4,'МОЗАЙКА':4};
+function chooseChatStyle(u,message){if(settings.show.chatStyle===false)return null;const m=String(message||'').trim().toUpperCase().replace(/^[/#!]/,'').replace(/[.!?]+$/,'');if(!Object.hasOwn(STYLE_COMMANDS,m))return null;const id=String(u.uniqueId||'').toLowerCase(),i=STYLE_COMMANDS[m];if(!id)return null;stylePreferences.set(id,{i,expires:Date.now()+1800000});if(stylePreferences.size>1500)stylePreferences.delete(stylePreferences.keys().next().value);
+ if(G.entry&&!G.entry.idle&&G.phase!=='fin'&&String(G.entry.uniqueId).toLowerCase()===id)selectPortraitStyle(G.entry,i);return PORTRAIT_STYLES[i].name}
+function selectPortraitStyle(e,override){let cfg=settings.show||{},pref=stylePreferences.get(String(e.uniqueId||'').toLowerCase()),i=Number.isInteger(override)?override:(!e.idle&&cfg.chatStyle!==false&&pref&&pref.expires>Date.now()?pref.i:cfg.style==='auto'?showNo++%PORTRAIT_STYLES.length:clamp(Number(cfg.style)||0,0,PORTRAIT_STYLES.length-1)|0);e.showStyle=i;const theme=PORTRAIT_STYLES[i];showKind.value=i;showTint.value.setHex(theme.accent);bmat.roughness=theme.rough;bmat.metalness=theme.metal;bmat.clearcoat=theme.coat;
  sweepL.color.setHex(theme.accent);document.documentElement.style.setProperty('--frameAccent',theme.frame);txt('styleTag',theme.name);$('styleTag').style.color=theme.frame;
 }
 bmat.onBeforeCompile=sh=>{
@@ -439,9 +446,39 @@ function lerpPose(a,b,t){const o={};for(const k in a)o[k]=a[k]+(b[k]-a[k])*t;ret
 const KN={chef:makeKnife('chef'),santoku:makeKnife('santoku')};
 KN.chef.pose=parkFor('chef');KN.santoku.pose=parkFor('santoku');
 const LASER=(()=>{const g=new THREE.Group(),core=new THREE.Mesh(new THREE.BoxGeometry(1,.018,.018),new THREE.MeshBasicMaterial({color:0xc9ffff,toneMapped:false})),glow=new THREE.Mesh(new THREE.BoxGeometry(1,.07,.07),new THREE.MeshBasicMaterial({color:0x00d9ff,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));g.add(core,glow);const tip=new THREE.Mesh(new THREE.SphereGeometry(.067,12,8),new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}));g.add(tip);scene.add(g);g.visible=false;const light=new THREE.PointLight(0x20dfff,0,3.8,2);scene.add(light);return{g,core,glow,tip,light}})();
-const FX_LABEL={chef:'НОЖ',santoku:'САНТОКУ',laser:'ЛАЗЕР'};
+const ROBOT=(()=>{
+ const group=new THREE.Group();scene.add(group);group.visible=false;
+ const metal=new THREE.MeshPhysicalMaterial({color:0x9da7b3,metalness:.70,roughness:.27,clearcoat:.37});
+ const dark=new THREE.MeshPhysicalMaterial({color:0x20262d,metalness:.55,roughness:.34});
+ const bronze=new THREE.MeshPhysicalMaterial({color:0xc2a06a,metalness:.77,roughness:.29});
+ const neon=new THREE.MeshBasicMaterial({color:0x50e9ff,toneMapped:false});
+ const mesh=(g,m,parent=group)=>{const a=new THREE.Mesh(g,m);a.castShadow=true;a.receiveShadow=true;parent.add(a);return a};
+ const base=new THREE.Vector3(3.12,0,-3.70),shoulder=new THREE.Vector3(base.x,.92,base.z);
+ const foot=mesh(new THREE.CylinderGeometry(.43,.50,.17,24),dark);foot.position.copy(base);foot.position.y=.085;
+ const ring=mesh(new THREE.CylinderGeometry(.37,.40,.12,24),bronze);ring.position.set(base.x,.22,base.z);
+ const turret=mesh(new THREE.CylinderGeometry(.27,.34,.55,24),metal);turret.position.set(base.x,.53,base.z);
+ for(let i=0;i<6;i++){let a=i*Math.PI/3,b=mesh(new THREE.CylinderGeometry(.038,.038,.045,10),metal);b.position.set(base.x+.36*Math.cos(a),.18,base.z+.36*Math.sin(a))}
+ const collar=mesh(new THREE.TorusGeometry(.28,.023,8,24),neon);collar.rotation.x=-Math.PI/2;collar.position.set(base.x,.71,base.z);
+ function joint(radius){let g=new THREE.Group();group.add(g);let j=mesh(new THREE.SphereGeometry(radius,16,12),dark,g);let cap=mesh(new THREE.CylinderGeometry(radius*.76,radius*.76,radius*.50,18),bronze,g);cap.rotation.z=Math.PI/2;let lamp=mesh(new THREE.TorusGeometry(radius*.49,.017,8,18),neon,g);lamp.rotation.y=Math.PI/2;lamp.position.x=radius*.29;return g}
+ function link(w){const g=new THREE.Group();group.add(g);mesh(new THREE.BoxGeometry(w,1,w*.86),metal,g);for(const k of[-1,1]){let rail=mesh(new THREE.BoxGeometry(w*.22,1.02,w*.22),dark,g);rail.position.set(k*w*.58,0,0)}let stripe=mesh(new THREE.BoxGeometry(w*.07,.76,.022),neon,g);stripe.position.z=w*.48;return g}
+ const j1=joint(.25),j2=joint(.21),j3=joint(.15),upper=link(.29),lower=link(.23);j1.position.copy(shoulder);
+ const head=new THREE.Group();group.add(head);mesh(new THREE.BoxGeometry(.37,.34,.38),dark,head);const top=mesh(new THREE.BoxGeometry(.27,.18,.28),metal,head);top.position.y=.24;
+ const nozzle=mesh(new THREE.CylinderGeometry(.13,.065,.22,16),bronze,head);nozzle.position.y=-.25;
+ const lamp=mesh(new THREE.CylinderGeometry(.055,.055,.025,16),neon,head);lamp.position.y=-.375;
+ const ray=mesh(new THREE.CylinderGeometry(.014,.014,1,8),new THREE.MeshBasicMaterial({color:0xc7ffff,toneMapped:false}));ray.castShadow=false;ray.receiveShadow=false;
+ const halo=mesh(new THREE.CylinderGeometry(.047,.047,1,10),new THREE.MeshBasicMaterial({color:0x2ad9ff,transparent:true,opacity:.32,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));halo.castShadow=false;halo.receiveShadow=false;
+ const home=new THREE.Vector3(2.82,1.30,-3.30),pos=home.clone(),target=new THREE.Vector3(),elbow=new THREE.Vector3(),tip=new THREE.Vector3(),end=new THREE.Vector3(),dir=new THREE.Vector3(),yaxis=new THREE.Vector3(0,1,0);
+ function between(obj,a,b){dir.subVectors(b,a);let len=Math.max(.001,dir.length());obj.position.copy(a).addScaledVector(dir,.5);obj.quaternion.setFromUnitVectors(yaxis,dir.multiplyScalar(1/len));obj.scale.y=len}
+ function update(dt,active,scan){group.visible=active;if(!active)return;target.copy(scan?LASER.light.position:home);if(scan){target.y=1.07;pos.copy(target)}else pos.lerp(target,1-Math.exp(-dt*7));
+ elbow.copy(shoulder).lerp(pos,.48);elbow.y=Math.max(shoulder.y,pos.y)+.95+Math.min(.5,shoulder.distanceTo(pos)*.085);elbow.z-=.20;elbow.x+=.12;
+ j2.position.copy(elbow);j3.position.copy(pos);j3.position.y+=.21;head.position.copy(pos);between(upper,shoulder,elbow);between(lower,elbow,j3.position);
+ ray.visible=halo.visible=scan;if(scan){tip.copy(pos);tip.y-=.385;end.copy(LASER.light.position);end.y=.35;between(ray,tip,end);between(halo,tip,end)}
+ }
+ return{group,update};
+})();
+const FX_LABEL={chef:'НОЖ',santoku:'САНТОКУ',laser:'ЛАЗЕР',robot:'РОБОТ'};
 let fxIndex=0;
-function pickCutMode(){const m=settings.effects.mode;return Object.hasOwn(FX_LABEL,m)?m:['chef','santoku','laser'][fxIndex++%3]}
+function pickCutMode(){const m=settings.effects.mode;return Object.hasOwn(FX_LABEL,m)?m:['robot','laser','robot','chef'][fxIndex++%4]}
 function laserOff(){LASER.g.visible=false;LASER.light.intensity=0}
 function laserScan(l,u,tw){const dv=l.dir==='v',p=clamp(u/.82,0,1),len=Math.max(.025,S*p);const x=dv?tw:-S/2,z=dv?-S/2:tw;
  LASER.g.visible=true;LASER.g.position.set(x,.35,z);LASER.g.rotation.y=dv?-Math.PI/2:0;
@@ -522,7 +559,7 @@ function newStroke(){const lines=G.lines,l0=lines[G.li],speed=clamp(Number(setti
  let k=Math.max(1,Math.ceil(minS/per)),run=1;while(G.li+run<lines.length&&lines[G.li+run].dir===l0.dir&&lines[G.li+run].level===l0.level)run++;k=Math.min(k,run,speed>=8?48:18);
  const dur=clamp(per*k,minS,2.4),kind=G.cutMode==='santoku'?'santoku':'chef',other=kind==='chef'?'santoku':'chef';
  return{l:lines.slice(G.li,G.li+k),k,dur,u:0,hit:false,kind,other,p0:Object.assign({},KN[kind].pose),po:Object.assign({},KN[other].pose)}}
-function stepStroke(dt){const s=G.stroke;if(G.cutMode==='laser'){stepLaser(s,dt);return}laserOff();s.u=Math.min(1,s.u+dt/s.dur);const u=s.u,l=s.l[0],kn=KN[s.kind],tw=lineWorld(l),dv=l.dir==='v',yaw=dv?Math.PI/2:0,tx=dv?tw:0,tz=dv?0:tw;
+function stepStroke(dt){const s=G.stroke;if(G.cutMode==='laser'||G.cutMode==='robot'){stepLaser(s,dt);return}laserOff();s.u=Math.min(1,s.u+dt/s.dur);const u=s.u,l=s.l[0],kn=KN[s.kind],tw=lineWorld(l),dv=l.dir==='v',yaw=dv?Math.PI/2:0,tx=dv?tw:0,tz=dv?0:tw;
  const RL=dv?-.26:0,Hh=PK({x:tx,z:tz,yaw,pitch:-.12,cl:T+1.45,ax:.45,roll:RL}),Aa=PK({x:tx,z:tz,yaw,pitch:-.32,cl:.8,ax:-.1,roll:RL}),Bb=PK({x:tx,z:tz,yaw,pitch:-.012,cl:-.014,ax:.62,roll:RL}),Rc=PK({x:tx,z:tz,yaw,pitch:0,cl:.08,ax:.68,roll:RL});let p;
  if(u<.3){const e=eio(u/.3);p=lerpPose(s.p0,s.p0.cl>7?PK({x:tx+6,z:tz,yaw,pitch:-.12,cl:T+4,ax:.45}):s.p0,s.p0.cl>7?0:0);p=lerpPose(s.p0,Hh,e);p.cl+=Math.sin(Math.PI*e)*.3}
  else if(u<.44)p=lerpPose(Hh,Aa,eio((u-.3)/.14));
@@ -713,7 +750,7 @@ function parseAny(m,out){out=out||[];if(typeof m==='string'){try{m=JSON.parse(m)
  if(typeof d==='string'){try{d=JSON.parse(d)}catch(e){d=null}}
  if(Array.isArray(d)){d.forEach(x=>{if(typeof x==='string'){try{x=JSON.parse(x)}catch(e){return}}if(x&&typeof x==='object')out.push({ev:evn,d:x})});return out}
  if(d&&typeof d==='object'){out.push({ev:evn,d});return out}out.push({ev:evn,d:m});return out}
-function normEv(e){e=String(e||'').toLowerCase().replace(/^.*[.:\/]/,'');return e==='likes'?'like':e==='gifts'?'gift':e==='shares'?'share':e==='follows'?'follow':['members','member','join','joins','roomjoin','room_join','userjoin','user_join','viewerjoin','viewer_join','webcastmembermessage'].includes(e)?'member':e==='chats'?'chat':e}
+function normEv(e){e=String(e||'').toLowerCase().replace(/^.*[.:\/]/,'');return e==='likes'?'like':e==='gifts'?'gift':e==='shares'?'share':e==='follows'?'follow':['members','member','join','joins','roomjoin','room_join','userjoin','user_join','viewerjoin','viewer_join','webcastmembermessage'].includes(e)?'member':['chats','chat','comment','comments','webcastchatmessage'].includes(e)?'chat':e}
 function handleMsg(raw,opts){opts=opts||{};let rs=[];const rawS=typeof raw==='string'?raw:JSON.stringify(raw);
  try{parseAny(raw).forEach(x=>{const rec=ingestOne(x.ev,x.d,opts);rec.raw=rawS.slice(0,420);rec.sim=!!opts.sim;DIAG.log.unshift(rec);rs.push(rec)});if(DIAG.log.length>30)DIAG.log.length=30}catch(e){console.error(e)}return rs}
 function ingest(m,opts){return handleMsg(m,opts)}
@@ -727,6 +764,7 @@ function ingestOne(ev0,d,opts){let ev=normEv(ev0);const rec={t:Date.now(),type:e
  if(!u.uniqueId){rec.note='няма потребител';return rec}
  if(u.pic||u.nickname)known[u.uniqueId]=Object.assign(known[u.uniqueId]||{},u.pic?{pic:u.pic}:{},u.nickname?{nick:u.nickname}:{});
  const cap=Math.max(1,settings.queue.giftCap|0||10),add=(res,kind,why,gift)=>{if(enqueue(u,res,kind,why,gift,opts)){rec.entries.push(`${why}:${res}`);return true}rec.note+=' '+(queueReject||'опашката отказа');return false};
+ if(ev==='chat'){const style=chooseChatStyle(u,d.comment||d.message||d.text);rec.note=style?'Избран стил: '+style:'коментар';return rec}
  if(ev==='member'){voiceOffer('join',u);rec.note='влизане на зрител'}
   else if(ev==='like'){const lc=+(d.likeCount!==undefined?d.likeCount:d.like_count),n=Number.isFinite(lc)&&lc>0?Math.floor(lc):1;rec.likesDelta=n;
   const res=resOf('likes'),thr=Math.max(1,settings.likeThreshold|0||30);
@@ -801,7 +839,7 @@ function renderGallery(){$('gal').innerHTML=settings.show.gallery!==false?galler
 function refreshIcons(){renderGuide();hudViewer();if($('admin').classList.contains('open'))buildAdmin()}
 function hudStats(){const pct=G.phase==='fin'?100:G.total?Math.round(100*G.done/G.total):0;txt('cutStatus',G.entry?(FX_LABEL[G.cutMode]||'НОЖ')+' · '+pct+'%':'');$('cutProgressFill').style.width=pct+'%'}
 let etaClock=0,lastIntro=0;
-function updateShowHUD(dt){etaClock+=dt;if(etaClock<.45)return;etaClock=0;let label='';
+function updateShowHUD(dt){$('styleChoices').hidden=settings.show.chatStyle===false;etaClock+=dt;if(etaClock<.45)return;etaClock=0;let label='';
  if(settings.show.eta!==false&&queue.length){if(!G.entry||G.entry.idle||G.phase==='wait'||G.phase==='away')label='Следващ: започва скоро';
  else{let remain=G.phase==='fin'?Math.max(0,Number(settings.hold)+2.25-G.tFin):Math.max(0,secFor(G.N)/Math.max(.25,Number(settings.speed)||12)-G.tCut)+Number(settings.hold)+2.25;label='Следващ: ~'+Math.max(1,Math.ceil(remain))+' сек';}}
  txt('nextETA',label);if(!G.entry||G.entry.idle){const threshold=Math.max(1,Number(settings.likeThreshold)||30);if(!queue.length&&settings.res[effMode()].likes)txt('nextETA',threshold+' лайка = портрет');}
@@ -876,7 +914,7 @@ function update(dt){G.t+=dt;G.clock+=dt;const ds=G.rush?dt*8:dt;
  const en=G.phase==='wait'||G.phase==='away'?0:springs(Math.min(ds,.065));if(G.dirty||en>.0015||G.full){writeMatrices();G.dirty=en>.0015}
  if(G.land>0){if(G.phase!=='fin'||G.tFin<1.5)tickSound(((G.stroke&&G.stroke.pan)||0),clamp(G.land/4,.3,1));G.land=0}
  const sw=G.phase==='fin'&&G.entry&&!G.entry.idle?G.tFin-.12:-1;sweepL.intensity=sw>0&&sw<1.38?Math.sin(sw/1.38*Math.PI)*10:0;if(sw>0&&sw<1.38)sweepL.position.set(lerp(-3.8,3.8,sw/1.38),3.2,.6);
- applyPose(KN.chef);applyPose(KN.santoku);updateCrumbs(dt);updateCam(dt);updateShowHUD(dt)}
+ applyPose(KN.chef);applyPose(KN.santoku);const robotMode=G.cutMode==='robot'&&G.phase!=='wait';if(robotMode){KN.chef.g.visible=false;KN.santoku.g.visible=false}ROBOT.update(dt,robotMode,robotMode&&G.phase==='cut'&&!!G.stroke&&LASER.g.visible);updateCrumbs(dt);updateCam(dt);updateShowHUD(dt)}
 let lastShadow=-Infinity;function draw(){const now=performance.now();if(G.shadowDirty&&(block.count<12000||now-lastShadow>=33)){R.shadowMap.needsUpdate=true;G.shadowDirty=false;lastShadow=now}R.render(scene,cam)}
 let last=performance.now();const FR={n:0,cpu:0};
 function frame(now){requestAnimationFrame(frame);if(window.__freeze||document.hidden){last=now;return}
@@ -885,7 +923,7 @@ function frame(now){requestAnimationFrame(frame);if(window.__freeze||document.hi
 /* ===================== admin ===================== */
 const getP=(o,p)=>p.split('.').reduce((a,k)=>a&&a[k],o);
 function setP(o,p,v){const ks=p.split('.');const l=ks.pop();ks.reduce((a,k)=>a[k],o)[l]=v}
-function applyLive(){auVol();voiceApply();applyCubeDesign();key.castShadow=true;applyLight();renderGuide();renderNext();renderGallery();if(G.sat&&G.phase!=='wait'){recolor();G.full=true}}
+function applyLive(){$('styleChoices').hidden=settings.show.chatStyle===false;auVol();voiceApply();applyCubeDesign();key.castShadow=true;applyLight();renderGuide();renderNext();renderGallery();if(G.sat&&G.phase!=='wait'){recolor();G.full=true}}
 const inp=(p,t='n',a='')=>`<input data-p="${p}" data-t="${t}" type="${t==='n'?'number':t==='b'?'checkbox':t==='r'?'range':t==='d'?'datetime-local':t==='pw'?'password':'text'}" ${t==='b'?(getP(settings,p)?'checked':''):`value="${t==='d'?new Date(getP(settings,p)-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16):esc(getP(settings,p)??'')}"`} ${a}>`;
 const rw=(l,i)=>`<label class="r"><span>${l}</span>${i}</label>`;
 const SAMPLES=[
@@ -906,8 +944,8 @@ ${rw('Начало на промото',inp('promoStart','d'))}${rw('Дни на
 <details><summary>Резолюции и правила</summary>${rw('Харесвания за един запис',inp('likeThreshold','n','min=1'))}<h4>ПРОМО</h4>${resRows('promo')}<h4>СТАНДАРТЕН</h4>${resRows('standard')}</details>
 <details><summary>Рязане</summary>${rw('Множител на скоростта (12 = бързо)',inp('speed','n','min=.25 max=60 step=.25'))}${rw('Задържане на портрета (сек)',inp('hold','n','min=1 max=30'))}<h4>МАКС. СЕКУНДИ ПО РЕЗОЛЮЦИЯ</h4>${[16,32,64,80,96,112,128,144,160,176,192,224,256].map(r=>rw(r+' × '+r,`<input type="number" min="3" data-p="maxSec.${r}" data-t="n" value="${secFor(r)}">`)).join('')}</details>
 <details><summary>Дизайн на кубчетата</summary>${rw('Гравирани кубчета',inp('cubes.enabled','b'))}${rw('Вид надпис','<select data-p="cubes.style" data-t="s">'+[['engraved','Текст'],['heart','Сърце']].map(([v,l])=>'<option value="'+v+'" '+(settings.cubes.style===v?'selected':'')+'>'+l+'</option>').join('')+'</select>')}${rw('Надпис на кубчетата',inp('cubes.text','s','maxlength=10'))}${rw('Сила на гравировката',inp('cubes.strength','r','min=0 max=1 step=.05'))}${rw('Цветове без участник','<select data-p="cubes.idlePalette" data-t="s">'+[['auto','Естествени цветове (редуване)'],['0','Кремав мрамор'],['1','Карамел'],['2','Син камък'],['3','Зелен мрамор'],['4','Сив оникс']].map(([v,l])=>'<option value="'+v+'" '+(settings.cubes.idlePalette===v?'selected':'')+'>'+l+'</option>').join('')+'</select>')}<div class="st">Надписът се вижда най-добре отстрани и върху по-големите кубчета. При фин портрет постепенно избледнява, за да запази детайлите.</div></details>
-<details open><summary>3D Portrait Show</summary>${rw('Стил на портретите','<select data-p="show.style" data-t="s">'+[['auto','Автоматично редуване'],...PORTRAIT_STYLES.map((v,i)=>[String(i),v.name])].map(([v,l])=>'<option value="'+v+'" '+(settings.show.style===v?'selected':'')+'>'+l+'</option>').join('')+'</select>')}${rw('Галерия с 5 портрета',inp('show.gallery','b'))}${rw('Оставащо време за следващия',inp('show.eta','b'))}${rw('Финална картина в рамка',inp('show.frame','b'))}${rw('Кратък гласов анонс',inp('voice.intro','b'))}<div class="st">Стиловете се редуват еднакво за всички участници. Новите ефекти не са обвързани с подаръци.</div></details>
-<details open><summary>Ефекти и опашка</summary>${rw('Вид рязане','<select data-p="effects.mode" data-t="s">'+[['auto','Автоматично редуване'],['chef','Класически нож'],['santoku','Сантоку'],['laser','Лазер']].map(([v,l])=>'<option value="'+v+'" '+(settings.effects.mode===v?'selected':'')+'>'+l+'</option>').join('')+'</select>')}${rw('Разпръскване и събиране на кубчетата',inp('effects.burst','b'))}${rw('Финална вълна през кубчетата',inp('effects.wave','b'))}${rw('Автоматично приближаване на камерата',inp('effects.cinema','b'))}${rw('Разстояние между кубчетата',inp('effects.gap','r','min=.75 max=1.7 step=.05'))}${rw('Показвай опашката',inp('effects.queue','b'))}<div class="st">Новият вид рязане се прилага от следващия портрет. Редът и правилата на участие остават същите.</div></details>
+<details open><summary>3D Portrait Show</summary>${rw('Стил на портретите','<select data-p="show.style" data-t="s">'+[['auto','Автоматично редуване'],...PORTRAIT_STYLES.map((v,i)=>[String(i),v.name])].map(([v,l])=>'<option value="'+v+'" '+(settings.show.style===v?'selected':'')+'>'+l+'</option>').join('')+'</select>')}${rw('Галерия с 5 портрета',inp('show.gallery','b'))}${rw('Оставащо време за следващия',inp('show.eta','b'))}${rw('Финална картина в рамка',inp('show.frame','b'))}${rw('Кратък гласов анонс',inp('voice.intro','b'))}${rw('Избор на стил чрез коментар',inp('show.chatStyle','b'))}<div class="st">Стиловете се редуват еднакво за всички участници. Новите ефекти не са обвързани с подаръци.</div></details>
+<details open><summary>Ефекти и опашка</summary>${rw('Вид рязане','<select data-p="effects.mode" data-t="s">'+[['auto','Автоматично редуване'],['chef','Класически нож'],['santoku','Сантоку'],['laser','Лазер'],['robot','Роботизирана ръка + лазер']].map(([v,l])=>'<option value="'+v+'" '+(settings.effects.mode===v?'selected':'')+'>'+l+'</option>').join('')+'</select>')}${rw('Разпръскване и събиране на кубчетата',inp('effects.burst','b'))}${rw('Финална вълна през кубчетата',inp('effects.wave','b'))}${rw('Автоматично приближаване на камерата',inp('effects.cinema','b'))}${rw('Разстояние между кубчетата',inp('effects.gap','r','min=.75 max=1.7 step=.05'))}${rw('Показвай опашката',inp('effects.queue','b'))}<div class="st">Новият вид рязане се прилага от следващия портрет. Редът и правилата на участие остават същите.</div></details>
 <details><summary>Звук</summary>${rw('Главна сила',inp('audio.master','r','min=0 max=1 step=.01'))}${rw('Сила при рязане',inp('audio.cut','r','min=0 max=1.5 step=.01'))}${rw('Заглушаване',inp('audio.mute','b'))}<div class="st">Автоматичен опит за включване на звук. Ако браузърът блокира звука, кликни върху играта или натисни клавиш.</div></details>
 <details open><summary>Автоматичен глас (BG)</summary>${rw('Включен глас',inp('voice.enabled','b'))}${rw('Поздрав при влизане',inp('voice.join','b'))}${rw('При харесвания',inp('voice.likes','b'))}${rw('При споделяне',inp('voice.share','b'))}${rw('При подарък',inp('voice.gift','b'))}${rw('При готов портрет',inp('voice.finish','b'))}${rw('Произнасяй имената',inp('voice.names','b'))}${rw('Глас','<select id="voiceChoice" data-p="voice.voiceURI" data-t="s" style="max-width:60%">'+voiceOptions()+'</select>')}
 ${rw('Сила на гласа',inp('voice.volume','r','min=0 max=1 step=.05'))}${rw('Скорост на гласа',inp('voice.rate','r','min=.7 max=1.3 step=.05'))}${rw('Височина на гласа',inp('voice.pitch','r','min=.6 max=1.6 step=.05'))}${rw('Пауза между съобщения (сек.)',inp('voice.gap','n','min=1 max=30'))}
@@ -919,7 +957,7 @@ ${rw('Латиница → българско произношение',inp('voi
 <div class="st">Събития по тип: ${esc(JSON.stringify(DIAG.events))}</div><div class="st">Иконки: ${settings.gifts.map(g=>`${esc(g.name)} — <span class="${iconIsReal(g.key)?'ok':'bad'}">${iconIsReal(g.key)?'истинска':'временна'}</span>`).join(' · ')}</div>
 <div class="st">Научени ID: ${esc(DIAG.learned.join('; ')||'—')} · Неразпознати подаръци: <span class="bad">${esc(JSON.stringify(DIAG.unmatched))}</span></div>
 <div class="btns"><button data-act="reconnect">Свържи отново</button><button data-act="copylog">Копирай лога</button><button data-act="refresh">Обнови</button></div><div class="lg" id="dlog">${esc(diagText())||'Още няма събития'}</div></details>
-<details><summary>Тестови събития (само за диагностика)</summary><div class="st">Тези бутони създават тестови записи — не се ползват по време на LIVE.</div>${rw('Потребител',`<input id="tuser" type="text" value="test_viewer">`)}<div class="btns"><button class="sim" data-act="t:like30">+30 харесвания</button><button class="sim" data-act="t:like95">95 харесвания</button><button class="sim" data-act="t:share">Споделяне</button><button class="sim" data-act="t:rose">Rose</button><button class="sim" data-act="t:fingerheart">Finger Heart</button><button class="sim" data-act="t:donut">Donut</button><button class="sim" data-act="t:handheart">Hand Heart</button><button class="sim" data-act="t:replay">Пусни примерни payload-и</button><button class="sim" data-act="t:skip">Пропусни текущия</button></div></details>
+<details><summary>Тестови събития (само за диагностика)</summary><div class="st">Тези бутони създават тестови записи — не се ползват по време на LIVE.</div>${rw('Потребител',`<input id="tuser" type="text" value="test_viewer">`)}<div class="btns"><button class="sim" data-act="t:styleGold">💬 GOLD</button><button class="sim" data-act="t:styleIce">💬 ICE</button><button class="sim" data-act="t:like30">+30 харесвания</button><button class="sim" data-act="t:like95">95 харесвания</button><button class="sim" data-act="t:share">Споделяне</button><button class="sim" data-act="t:rose">Rose</button><button class="sim" data-act="t:fingerheart">Finger Heart</button><button class="sim" data-act="t:donut">Donut</button><button class="sim" data-act="t:handheart">Hand Heart</button><button class="sim" data-act="t:replay">Пусни примерни payload-и</button><button class="sim" data-act="t:skip">Пропусни текущия</button></div></details>
 <details><summary>Пълен екран</summary><div class="btns"><button data-act="fs">Влез / излез</button></div></details>
 <details><summary>Настройки (JSON)</summary><div class="btns"><button data-act="export">Експорт</button><button data-act="import">Импорт</button><button data-act="reset">Нулиране</button></div><textarea id="jsonbox" spellcheck="false"></textarea></details>`;
  A.querySelectorAll('details').forEach((d,i)=>{if(open[i]!==undefined)d.open=open[i]});wsStat();voiceStat()}
@@ -947,7 +985,7 @@ $('admin').addEventListener('click',e=>{const a=e.target.dataset&&e.target.datas
  else if(k==='t')testAct(m)});
 function testAct(a){const el=$('tuser'),n=(el&&el.value||'test_viewer').replace(/^@/,''),u={uniqueId:n,nickname:n},o={sim:true};
  const gf={rose:['Rose',5655],fingerheart:['Finger Heart',5487],donut:['Doughnut',5879],handheart:['Hand Heart',5660]};
- if(a==='join')ingest({event:'member',data:{uniqueId:n,nickname:n==='test_viewer'?'Иван':n}},o);
+ if(a==='styleGold')ingest({event:'chat',data:Object.assign({comment:'GOLD'},u)},o);else if(a==='styleIce')ingest({event:'chat',data:Object.assign({comment:'ICE'},u)},o);else if(a==='join')ingest({event:'member',data:{uniqueId:n,nickname:n==='test_viewer'?'Иван':n}},o);
   else if(a==='like30')ingest({event:'like',data:Object.assign({likeCount:30},u)},o);else if(a==='like95')ingest({event:'like',data:Object.assign({likeCount:95},u)},o);
  else if(a==='share')ingest({event:'share',data:u},o);else if(gf[a])ingest({event:'gift',data:Object.assign({giftName:gf[a][0],giftId:gf[a][1],repeatCount:1},u)},o);
  else if(a==='replay')SAMPLES.forEach(s=>ingest(s,o));else if(a==='skip')skip();
