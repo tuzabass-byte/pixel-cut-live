@@ -55,17 +55,46 @@ function background(t,dance){g.fillStyle='#111324';g.fillRect(0,0,W,H);const ind
   if(dance){g.save();g.globalCompositeOperation='screen';for(let i=0;i<4;i++){g.save();g.translate(360,270);g.rotate(Math.sin(t*.85+i*1.6)*.5+(i-1.5)*.24);path([[-6,0],[6,0],[105,680],[-105,680]],i%2?'#b267e523':'#e9ad6a1e');g.restore()}g.restore();ellipseGlow(350,790,450,180,'#dca95e38')}
   logo(t,dance);
 }
-function sprite(i,cx,foot,t,dancing,speaking){const b=bounds[i];if(!b)return;const phase=t*(dancing?5.5:1.75)+i*2.35;let h=dancing?565:875,w=b.w/b.h*h;
-  const sway=dancing?Math.sin(phase)*25:Math.sin(phase)*4;
-  const jump=dancing?(1-Math.cos(phase*1.1))*11:Math.sin(phase*1.3)*2.5;
-  const squish=dancing?1+.027*Math.sin(phase*2):1+.007*Math.sin(phase);
-  g.save();g.translate(cx+sway,foot-jump);g.rotate(dancing?Math.sin(phase)*.07:Math.sin(phase)*.009);g.scale(1+(dancing?.019:0)*Math.cos(phase),squish);
+function sprite(i,cx,foot,t,dancing,speaking){const b=bounds[i];if(!b)return;
+  const phase=t*(dancing?5.0:1.75)+i*2.35;
+  const beat=Math.sin(phase), bounce=Math.sin(phase*2+i);
+  let h=dancing?565:875,w=b.w/b.h*h;
+  const sway=dancing?beat*25:Math.sin(phase)*7+(speaking?Math.sin(t*3.1)*3:0);
+  const jump=dancing?(1-Math.cos(phase*1.1))*15:(speaking?3.5:2.5)*Math.sin(phase*1.3);
+  const squish=dancing?1+.027*bounce:1+.010*Math.sin(phase);
+  g.save();g.translate(cx+sway,foot-jump);g.rotate(dancing?beat*.078:Math.sin(phase)*.018+(speaking?Math.sin(t*3)*.016:0));g.scale(1+(dancing?.019:0)*Math.cos(phase),squish);
   ellipseGlow(0,4,w*.66,23,'#080710b0');
   if(speaking)ellipseGlow(0,-h*.65,w*.74,h*.57,i?'#ffb46d35':'#6bdec82a');
-  // Smooth row-wise mesh deformation: independently moving head, upper body and legs.
-  const rows=55,sh=b.h/rows,dh=h/rows;for(let j=rows-1;j>=0;j--){let p=(j+.5)/rows;let head=Math.max(0,1-p*2.5);let body=Math.sin(p*Math.PI);let dx=Math.sin(phase+p*3.1)*(dancing?13:2.5)*body + Math.sin(phase*.8)*(dancing?13:3)*head;
-    if(speaking)dx+=Math.sin(t*4.4)*3*head;
-    g.drawImage(art.sprites,b.x,b.y+j*sh,b.w,Math.min(sh+1,b.h-j*sh),-w/2+dx,-h+j*dh,w,dh+1.1);
+  const rows=64,sh=b.h/rows,dh=h/rows;
+  for(let j=rows-1;j>=0;j--){
+    let pos=(j+.5)/rows,head=Math.max(0,1-pos*2.5),body=Math.sin(pos*Math.PI);
+    let dx=Math.sin(phase+pos*3.1)*(dancing?14:3.5)*body+Math.sin(phase*.8)*(dancing?13:4)*head;
+    if(speaking)dx+=Math.sin(t*4.4)*5.5*head;
+    const sy=b.y+j*sh,syh=Math.min(sh+1,b.h-j*sh),dy=-h+j*dh;
+    // The upper arms/hips move independently through a gently deforming image mesh.
+    let arm=Math.max(0,Math.sin(Math.PI*clamp((pos-.27)/.43,0,1)));
+    let leg=pos>.65?Math.sin(Math.PI*clamp((pos-.65)/.35,0,1)):0;
+    let amount=(dancing?16:(speaking?7:2))*arm+ (dancing?10:0)*leg;
+    if(amount>.3){
+      const cuts=[0,.23,.5,.77,1];
+      const offsets=[-amount*Math.sin(phase+1.4),-amount*.32*Math.sin(phase+1.4),0,amount*.32*Math.cos(phase),amount*Math.cos(phase)];
+      for(let k=0;k<4;k++){
+        let u=cuts[k],v=cuts[k+1],x1=-w/2+dx+w*u+offsets[k],x2=-w/2+dx+w*v+offsets[k+1];
+        g.drawImage(art.sprites,b.x+b.w*u,sy,b.w*(v-u),syh,x1,dy,x2-x1+.65,dh+1.1);
+      }
+    }else g.drawImage(art.sprites,b.x,sy,b.w,syh,-w/2+dx,dy,w,dh+1.1);
+  }
+  // Small speech-reactive mouth deformation, using the original character artwork.
+  if(speaking){
+    const mx=i?1145:405,my=i?190:199,sc=h/b.h,pos=(my-b.y)/b.h;
+    const hd=Math.max(0,1-pos*2.5),bd=Math.sin(pos*Math.PI);
+    const dx=Math.sin(phase+pos*3.1)*(dancing?14:3.5)*bd+Math.sin(phase*.8)*(dancing?13:4)*hd+Math.sin(t*4.4)*5.5*hd;
+    const xx=-w/2+(mx-b.x)*sc+dx,yy=-h+(my-b.y)*sc;
+    const pulse=.90+.18*Math.sin(t*18.7+i)*Math.sin(t*7.7+.3);
+    const pw=i?104:96,ph=66;
+    g.save();g.beginPath();g.ellipse(xx,yy,40*sc,22*sc,0,0,Math.PI*2);g.clip();
+    g.drawImage(art.sprites,mx-pw/2,my-ph/2,pw,ph,xx-pw*sc/2,yy-ph*sc*pulse/2,pw*sc,ph*sc*pulse);
+    g.restore();
   }
   g.restore();
 }
@@ -79,16 +108,108 @@ function info(t,dancing){let msgY=978;if(dancing){panel(179,871,362,62,22,'#ffcf
 
 function burst(kind='heart',n=20){for(let i=0;i<n;i++)particles.push({x:360+Math.random()*240-120,y:570+Math.random()*130,vx:Math.random()*380-190,vy:-120-Math.random()*300,life:1.8+Math.random()*1.5,age:0,kind,c:[C.amber,C.mint,C.violet,'#ff7b99'][i%4],r:6+Math.random()*11})}
 function drawParticles(dt){particles=particles.filter(p=>p.age<p.life);for(let p of particles){p.age+=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=125*dt;g.globalAlpha=clamp(1-p.age/p.life,0,1);if(p.kind==='confetti'){g.save();g.translate(p.x,p.y);g.rotate(p.age*4);round(-p.r/2,-p.r/2,p.r*1.5,p.r,2,p.c);g.restore()}else{text(p.kind==='rose'?'🌹':'♥',p.x,p.y,p.r+18,p.c,800,'center')}g.globalAlpha=1}}
-let prev=0;function frame(ms){let dt=Math.min(.05,(ms-prev)/1000||0);prev=ms;time=ms/1000;let dancing=time<danceUntil;background(time,dancing);if(artReady&&art.bg.complete&&art.bg.naturalWidth){g.save();if(!dancing){g.beginPath();g.rect(0,270,720,535);g.clip()}sprite(0,dancing?205:184,dancing?846:1150,time,dancing,time<flashUntil&&activeHost===0);sprite(1,dancing?515:536,dancing?846:1150,time,dancing,time<flashUntil&&activeHost===1);g.restore();if(!dancing){micStand(254,595,-1);micStand(466,595,1)}}if(!dancing)table(time);info(time,dancing);drawParticles(dt);requestAnimationFrame(frame)}requestAnimationFrame(frame);
+let prev=0,frameStart=null;function frame(ms){if(frameStart===null)frameStart=ms;let dt=Math.min(.05,(ms-prev)/1000||0);prev=ms;time=(ms-frameStart)/1000;autoDirector(time);let dancing=time<danceUntil;background(time,dancing);if(artReady&&art.bg.complete&&art.bg.naturalWidth){g.save();if(!dancing){g.beginPath();g.rect(0,270,720,535);g.clip()}sprite(0,dancing?205:184,dancing?846:1150,time,dancing,time<flashUntil&&activeHost===0);sprite(1,dancing?515:536,dancing?846:1150,time,dancing,time<flashUntil&&activeHost===1);g.restore();if(!dancing){micStand(254,595,-1);micStand(466,595,1)}}if(!dancing)table(time);info(time,dancing);drawParticles(dt);requestAnimationFrame(frame)}requestAnimationFrame(frame);
 function clean(v,max=70){return String(v??'').replace(/[\x00-\x1f\x7f]/g,' ').slice(0,max).trim()}
-function say(who,msg,host){activeHost=host??(1-activeHost);captionName=(activeHost?'АЛЕКС':'МИА')+'  ·  '+clean(who,30);captionText=clean(msg,160);captionUntil=time+8;flashUntil=time+3.3;if(!('speechSynthesis' in window)||speechBusy||Date.now()-lastSpeech<3000)return;let voice=speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith('bg'));if(!voice)return;let u=new SpeechSynthesisUtterance(captionText);u.voice=voice;u.lang='bg-BG';u.pitch=activeHost?.88:1.12;u.rate=1.02;lastSpeech=Date.now();speechBusy=true;let oldVolume=audio.volume;audio.volume=.25;u.onend=u.onerror=()=>{speechBusy=false;audio.volume=oldVolume;};speechSynthesis.speak(u)}
+// Autonomous live radio director. Viewer events are queued ahead of unscripted-style studio chatter.
+let speakingLine=null, speechSerial=0, nextSpeechAt=0.9, nextDanceAt=20, scenePartner=0;
+let lineQueue=[], autoBag=[], pendingPair=null;
+const banter=[
+ ['Алекс, време е за добро настроение. Какво ще кажеш?','Миа, точно така! Тази вечер няма да стоим мирно.'],
+ ['Здравейте на всички! От кой град ни гледате?','Пишете в чата, ще ви изпратим поздрав от студиото.'],
+ ['Имам въпрос към вас. Коя музика ви вдига на крака?','Аз съм готов за всичко с хубав ритъм. Хайде, кажете ни!'],
+ ['Алекс, май е време за малко танци!','Само дай знак, Миа. Аз вече съм загрял.'],
+ ['Кой е тук за първи път? Добре дошли в нашето радио!','Настанете се удобно и се включете в разговора.'],
+ ['Днес настроението ми е прекрасно. Надявам се и вашето да е такова.','Ако денят ви е бил труден, тук е място да се отпуснете.'],
+ ['Коя е най-хубавата ви песен за парти?','Пишете музикалните си желания, ще ги съберем в студиото.'],
+ ['Мисля, че тази сцена е идеална за танци.','Съгласен съм. Миа, да видим кой има по-добър ритъм!'],
+ ['Ако искате поздрав за приятел, напишете името му в чата.','Няма значение откъде сте, всички сте добре дошли!'],
+ ['Една усмивка може да направи цялата вечер по-хубава.','Абсолютно! Нека запазим доброто настроение и да се забавляваме.'],
+ ['Кой слуша радио, докато готви или пътува?','Аз слушам музика почти навсякъде. Особено когато има парти.'],
+ ['Алекс, можеш ли да танцуваш без да се засмееш?','Ще се опитам, но няма да обещавам нищо!'],
+ ['Добре дошли в ефира на Стеф лайв радио!','Аз съм Алекс, до мен е Миа. Радваме се да сме с вас.'],
+ ['Кажете ни как мина денят ви!','Ние сме тук да завършим деня с усмивка.'],
+ ['Миа обича да танцува и аз не оставам по-назад!','Алекс, спри да се хвалиш и покажи какво можеш!'],
+ ['На кого искате да изпратим специален поздрав тази вечер?','Напишете поздрав за и името на човека.'],
+ ['Кафе, чай или музика? Аз избирам музика!','Аз избирам и трите. Но първо една хубава песен.'],
+ ['Най-важното е да сме заедно и да си прекарваме хубаво.','Точно така, Миа! Поздрави на всички, които ни гледат.'],
+ ['Какво ще кажеш да раздвижим малко студиото?','С удоволствие, време е да покажем нашите движения.'],
+ ['В чата може да ни задавате въпроси и да ни пишете поздрави.','Да, и не забравяйте да поздравите хората до вас!'],
+ ['Кой е от България, а кой ни гледа от чужбина?','Поздрави на всички българи по света!'],
+ ['Алекс, какво правиш когато чуеш любимата си музика?','Усмихвам се, ставам и започвам да танцувам!'],
+ ['Днес в студиото има място за всякакви вкусове.','От спокойно настроение до истинско парти, важното е да ви е приятно.'],
+ ['Миа, какво ще кажеш за кратка танцова почивка?','С удоволствие! Всички да раздвижим раменете!']
+];
+function refill(){
+  autoBag=Array.from({length:banter.length},(_,i)=>i);
+  for(let i=autoBag.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[autoBag[i],autoBag[j]]=[autoBag[j],autoBag[i]]}
+}
+function voicesFor(host){if(!('speechSynthesis' in window))return null;
+ const all=speechSynthesis.getVoices(),bg=all.filter(v=>/^bg(?:-|_)/i.test(v.lang)||v.lang.toLowerCase()==='bg');
+ if(!bg.length)return null;
+ let hint=host?/\bmale\b|мъж|ivan|boris|georgi|stefan|alex/i:/\bfemale\b|жена|maria|milena|kalina|iva|elena/i;
+ return bg.find(v=>hint.test(v.name))||bg[host%bg.length];
+}
+function finishSpeech(id){if(!speakingLine||speakingLine.id!==id)return;
+  speakingLine=null;speechBusy=false;audio.volume=.65;
+  nextSpeechAt=time+(lineQueue.length?.30:1.1);
+  flashUntil=time+.1;
+}
+function speakLine(item){
+  const id=++speechSerial;let host=item.host??(1-activeHost);
+  activeHost=host;const who=clean(item.who,30);
+  captionName=(host?'АЛЕКС':'МИА')+(who?'  ·  '+who:'');
+  captionText=clean(item.msg,160);let seconds=clamp(1.2+captionText.length*.062,2.4,11);
+  captionUntil=time+seconds+1.2;flashUntil=time+seconds;
+  speakingLine={id,auto:!!item.auto,until:time+seconds,hardUntil:time+seconds+6,started:false};
+  speechBusy=true;audio.volume=.23;
+  if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined')return;
+  try {
+    let u=new SpeechSynthesisUtterance(captionText),voice=voicesFor(host);
+    if(voice)u.voice=voice;
+    u.lang='bg-BG';u.pitch=host?.90:1.16;u.rate=1.04;u.volume=.96;
+    u.onstart=()=>{if(speakingLine?.id===id){speakingLine.started=true;flashUntil=speakingLine.hardUntil;captionUntil=speakingLine.hardUntil+.5}};
+    u.onend=()=>{if(speakingLine?.id!==id)return;finishSpeech(id)};u.onerror=()=>{if(speakingLine?.id!==id)return;speakingLine.started=false;flashUntil=speakingLine.until;captionUntil=speakingLine.until+1};
+    speakingLine.utterance=u;speechSynthesis.speak(u);
+  }catch(e){console.warn('Гласът не е наличен:',e)}
+}
+function say(who,msg,host){
+  const item={who,msg:clean(msg,160),host,auto:false};
+  if(!item.msg)return;
+  if(lineQueue.length>=10)lineQueue.shift();
+  lineQueue.push(item);pendingPair=null;nextSpeechAt=Math.min(nextSpeechAt,time);
+  // Interrupt automatic chatter for a genuine viewer event, not other viewers' messages.
+  if(speakingLine?.auto){let id=speakingLine.id;finishSpeech(id);if('speechSynthesis' in window)try{speechSynthesis.cancel()}catch(e){}nextSpeechAt=time+.15}
+  if(!speakingLine&&nextSpeechAt<=time)speakLine(lineQueue.shift());
+}
+function autoDirector(t){
+  if(speakingLine){
+    if(t>speakingLine.hardUntil||(!speakingLine.started&&t>speakingLine.until)){
+      let id=speakingLine.id;finishSpeech(id);if('speechSynthesis' in window)try{speechSynthesis.cancel()}catch(e){}
+    }
+  }
+  if(t>nextDanceAt&&t>=danceUntil){
+    dance(10000+Math.floor(Math.random()*5000));nextDanceAt=t+29+Math.random()*12;
+    if(!lineQueue.length&&!speakingLine){pendingPair=null;nextSpeechAt=t;lineQueue.push({host:0,msg:'Хайде да танцуваме заедно!',who:'',auto:true})}
+  }
+  if(speakingLine||t<nextSpeechAt)return;
+  if(lineQueue.length){speakLine(lineQueue.shift());return}
+  if(pendingPair){let item=pendingPair;pendingPair=null;speakLine(item);return}
+  if(!autoBag.length)refill();
+  let pair=banter[autoBag.pop()];
+  scenePartner=1-scenePartner;let first=scenePartner,second=1-first;
+  // Dialogue lines mentioning a specific speaker are authored for Миа then Алекс.
+  if(/^Миа обича|^Миа,/.test(pair[0])){first=1;second=0}else if(/Алекс|Миа/.test(pair[0]+' '+pair[1])){first=0;second=1}
+  pendingPair={host:second,msg:pair[1],who:'',auto:true};
+  speakLine({host:first,msg:pair[0],who:'',auto:true});
+}
+window.addEventListener('pointerdown',()=>{if('speechSynthesis' in window){try{speechSynthesis.resume()}catch(e){}}},{passive:true});
 function dance(ms=10000){danceUntil=Math.max(danceUntil,time+ms/1000);burst('confetti',36)}
 let songRequests=[];function showRequests(){console.info('Музикални желания:',songRequests.slice(0,20))}
-function comment(name,msg){name=clean(name,30)||'Зрител';msg=clean(msg,140);if(!msg)return;let low=msg.toLowerCase();if(/поздрав|pozdrav|здрасти|здравей|hello|zdr/.test(low)){let target=msg.match(/(?:поздрав\s+за|pozdrav\s+za)\s+(.+)/i)?.[1];say(name,'Поздрави от студиото за '+clean(target||name,45)+'! Радваме се, че си с нас!')}else if(/песен|pusnete|пуснете|музика|song|pesen/.test(low)){songRequests.unshift({name,text:msg});if(songRequests.length>20)songRequests.pop();showRequests();say(name,'Благодарим за музикалното желание, '+name+'!');}else if(/танц|dance|tanc/.test(low)){say(name,'Хайде да танцуваме, '+name+'!');dance(8000)}else{say(name,'Благодарим за коментара, '+name+'!');captionText=msg;}}
+function comment(name,msg){name=clean(name,30)||'Зрител';msg=clean(msg,140);if(!msg)return;let low=msg.toLowerCase();if(/поздрав|pozdrav|здрасти|здравей|hello|zdr/.test(low)){let target=msg.match(/(?:поздрав\s+за|pozdrav\s+za)\s+(.+)/i)?.[1];say(name,'Поздрави от студиото за '+clean(target||name,45)+'! Радваме се, че си с нас!')}else if(/песен|pusnete|пуснете|музика|song|pesen/.test(low)){songRequests.unshift({name,text:msg});if(songRequests.length>20)songRequests.pop();showRequests();say(name,'Благодарим за музикалното желание, '+name+'!');}else if(/танц|dance|tanc/.test(low)){say(name,'Хайде да танцуваме, '+name+'!');dance(8000)}else if(/как сте|как си|kak ste|kak si/.test(low)){say(name,'Много сме добре, '+name+'! А ти как си?') }else if(/как се казвате|kak se kazvate|кои сте/.test(low)){say(name,'Аз съм Миа, а до мен е Алекс. Добре дошъл в нашето радио, '+name+'!',0)}else if(/лека нощ|чао|лека вечер|chao|leka nosht/.test(low)){say(name,'Приятна вечер, '+name+'! Ще се радваме пак да ни посетиш.')}else if(/браво|супер|харесва|много яко|bravo|super/.test(low)){say(name,'Много се радваме, че ти харесва, '+name+'!')}else{say(name,'Четем коментарите ви. Благодарим, '+name+', че си с нас!');}}
 function gift(name,label,n=1){n=clamp(parseInt(n)||1,1,10000);name=clean(name,35)||'Зрител';let isRose=/rose|роза|ros[eé]|rose flower|玫瑰/i.test(label);if(isRose){roseTotal+=n;roseCount+=n;burst('rose',Math.min(n*4+10,45));if(roseCount>=goal){roseCount%=goal;dance(15000);say(name,'Целта е достигната! Благодарим на всички! Пускаме танците!',1)}else{dance(3500);say(name,'Благодарим за '+n+' '+(n===1?'роза':'рози')+', '+name+'!')}}else{burst('confetti',35);dance(8000);say(name,'Благодарим за подаръка, '+name+'!')}}
 function like(name,n){likes+=n;likeProgress+=n;burst('heart',8);if(likeProgress>=30){likeProgress%=30;say(name,'Благодарим за харесванията, '+clean(name,25)+'!');dance(3500)}}
 function share(name){say(name,'Благодарим, че сподели нашето радио, '+clean(name,25)+'!');burst('confetti',25)}
-function handle(packet){if(!packet||typeof packet!=='object')return;let ev=String(packet.event||packet.type||'').toLowerCase(),d=packet.data||packet.payload||packet;let name=d.nickname||d.uniqueId||d.user?.nickname||d.user?.uniqueId||'Зрител';switch(ev){case 'chat':case 'comment':comment(name,d.comment||d.message||d.content);break;case 'gift':{let gd=d.giftDetails||d.extendedGiftInfo||d.gift||{},label=d.giftName||gd.giftName||gd.name||((Number(d.giftId||gd.giftId)===5655)?'Rose':'Подарък');let n=d.repeatCount||d.count||1;let streak=d.giftType===1||gd.giftType===1;let end=d.repeatEnd??d.isRepeatEnd;if(streak&&end===false)break;let id=d.msgId||d.messageId;if(id){if(seenGifts.has(String(id)))break;seenGifts.set(String(id),true);if(seenGifts.size>1000)seenGifts.clear()}gift(name,label,n);break}case 'like':like(name,Math.max(1,Number(d.likeCount||d.count||1)));break;case 'share':share(name);break;case 'follow':say(name,'Добре дошъл в нашето радио, '+clean(name,30)+'!');burst('heart',15);break;case 'social':if(String(d.displayType||d.action||'').toLowerCase().includes('share'))share(name);else if(String(d.displayType||d.action||'').toLowerCase().includes('follow'))say(name,'Благодарим, че ни последва, '+clean(name,30)+'!');break;}}
+let lastWelcome=-30;function handle(packet){if(!packet||typeof packet!=='object')return;let ev=String(packet.event||packet.type||'').toLowerCase(),d=packet.data||packet.payload||packet;let name=d.nickname||d.uniqueId||d.user?.nickname||d.user?.uniqueId||'Зрител';switch(ev){case 'chat':case 'comment':comment(name,d.comment||d.message||d.content);break;case 'gift':{let gd=d.giftDetails||d.extendedGiftInfo||d.gift||{},label=d.giftName||gd.giftName||gd.name||((Number(d.giftId||gd.giftId)===5655)?'Rose':'Подарък');let n=d.repeatCount||d.count||1;let streak=d.giftType===1||gd.giftType===1;let end=d.repeatEnd??d.isRepeatEnd;if(streak&&end===false)break;let id=d.msgId||d.messageId;if(id){if(seenGifts.has(String(id)))break;seenGifts.set(String(id),true);if(seenGifts.size>1000)seenGifts.clear()}gift(name,label,n);break}case 'like':like(name,Math.max(1,Number(d.likeCount||d.count||1)));break;case 'share':share(name);break;case 'member':case 'join':if(!lineQueue.length&&time-lastWelcome>12){lastWelcome=time;say(name,'Добре дошъл в студиото, '+clean(name,25)+'!');}break;case 'follow':say(name,'Добре дошъл в нашето радио, '+clean(name,30)+'!');burst('heart',15);break;case 'social':if(String(d.displayType||d.action||'').toLowerCase().includes('share'))share(name);else if(String(d.displayType||d.action||'').toLowerCase().includes('follow'))say(name,'Благодарим, че ни последва, '+clean(name,30)+'!');break;}}
 const params=new URLSearchParams(location.search);
 const socketURL=params.get('ws')||'ws://localhost:21213/';
 function setStatus(s){console.info('[STEF LIVE]',s)}
@@ -115,6 +236,6 @@ window.addEventListener('keydown',e=>{
   else if(e.code==='Space'){e.preventDefault();play()}
   else if(e.code==='KeyN')advance();
 });
-window.addEventListener('beforeunload',()=>{clearTimeout(reconnect);if(socket){socket.onclose=null;socket.close()}});
+window.addEventListener('beforeunload',()=>{if('speechSynthesis' in window)try{speechSynthesis.cancel()}catch(e){}clearTimeout(reconnect);if(socket){socket.onclose=null;socket.close()}});
 connect();
 </script></body></html>
